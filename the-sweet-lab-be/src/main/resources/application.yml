@@ -52,7 +52,10 @@ app:
     refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
   ai:
     api-key: ${AI_API_KEY:}
-    base-url: ${AI_BASE_URL:}
+    base-url: ${AI_BASE_URL:https://api.groq.com/openai}
+    vision-model: ${AI_VISION_MODEL:meta-llama/llama-4-scout-17b-16e-instruct}
+    gemini-api-key: ${GEMINI_API_KEY:}
+    gemini-model: ${GEMINI_MODEL:gemini-2.0-flash}
 
 cloudinary:
   cloud-name: ${CLOUDINARY_CLOUD_NAME:}

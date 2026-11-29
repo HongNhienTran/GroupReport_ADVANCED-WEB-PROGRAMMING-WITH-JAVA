@@ -8,6 +8,7 @@ import {
   Package,
   PanelLeftClose,
   PanelLeftOpen,
+  ShoppingBag,
   Users,
   ShoppingCart,
   MessageSquare,
@@ -104,6 +105,14 @@ function AdminLayout({ title, children }) {
             <span>Nhãn hàng</span>
           </NavLink>
 
+          <NavLink
+            to="/orders"
+            title="Đơn hàng"
+            className={({ isActive }) => `admin-nav-link ${isActive ? 'active' : ''}`}
+          >
+            <ShoppingBag size={18} />
+            <span>Đơn hàng</span>
+          </NavLink>
           <NavLink
             to="/users"
             title="Người dùng"

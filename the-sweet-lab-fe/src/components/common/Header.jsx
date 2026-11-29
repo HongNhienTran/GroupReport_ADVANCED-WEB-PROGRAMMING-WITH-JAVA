@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { ChevronDown, Heart, LogIn, LogOut, ShoppingCart, User } from 'lucide-react';
+import { ChevronDown, Heart, LogIn, LogOut, Package, ShoppingCart, User } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
@@ -31,12 +31,12 @@ function Header() {
             <NavLink to="/products" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               Sản phẩm
             </NavLink>
-            <a href="/#brands" className="nav-link">
-              Cẩm nang
-            </a>
-            <a href="/#about-sweet-lab" className="nav-link">
+            <NavLink to="/ai-tools" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              Công cụ AI
+            </NavLink>
+            <NavLink to="/about" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               Giới thiệu
-            </a>
+            </NavLink>
           </nav>
 
           <div className="header-actions">
@@ -71,6 +71,14 @@ function Header() {
                     >
                       <User size={15} />
                       <span>Trang cá nhân</span>
+                    </Link>
+                    <Link
+                      to="/orders"
+                      className="user-dropdown-item"
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      <Package size={15} />
+                      <span>Đơn hàng của tôi</span>
                     </Link>
                     <button
                       type="button"

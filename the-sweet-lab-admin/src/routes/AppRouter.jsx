@@ -4,6 +4,7 @@ import AdminLoginPage from '../pages/AdminLoginPage';
 import BrandsManagePage from '../pages/BrandsManagePage';
 import CategoriesManagePage from '../pages/CategoriesManagePage';
 import DashboardPage from '../pages/DashboardPage';
+import OrdersManagePage from '../pages/OrdersManagePage';
 import ProductFormPage from '../pages/ProductFormPage';
 import ProductsManagePage from '../pages/ProductsManagePage';
 import UsersManagePage from '../pages/UsersManagePage';
@@ -72,6 +73,14 @@ function AppRouter() {
           }
         />
 
+        <Route
+          path="/orders"
+          element={
+            <ProtectedRoute>
+              <OrdersManagePage />
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/users"
           element={

@@ -29,4 +29,6 @@ export const aiApi = {
       guestSessionId: getGuestSessionId(),
       message,
     }),
+
+  analyzeNutrition: (payload) => axiosClient.post('/ai/advisor/analyze', payload),
 };
