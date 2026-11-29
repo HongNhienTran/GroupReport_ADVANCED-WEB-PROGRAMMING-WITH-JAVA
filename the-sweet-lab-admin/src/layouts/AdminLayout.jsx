@@ -8,6 +8,7 @@ import {
   Package,
   PanelLeftClose,
   PanelLeftOpen,
+  Users,
 } from 'lucide-react';
 import { useAdminAuth } from '../context/AdminAuthContext';
 
@@ -87,6 +88,14 @@ function AdminLayout({ title, children }) {
           >
             <Award size={18} />
             <span>Nhãn hàng</span>
+          </NavLink>
+          <NavLink
+            to="/users"
+            title="Người dùng"
+            className={({ isActive }) => `admin-nav-link ${isActive ? 'active' : ''}`}
+          >
+            <Users size={18} />
+            <span>Người dùng</span>
           </NavLink>
         </nav>
       </aside>

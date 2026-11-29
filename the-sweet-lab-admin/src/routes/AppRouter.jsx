@@ -6,6 +6,7 @@ import CategoriesManagePage from '../pages/CategoriesManagePage';
 import DashboardPage from '../pages/DashboardPage';
 import ProductFormPage from '../pages/ProductFormPage';
 import ProductsManagePage from '../pages/ProductsManagePage';
+import UsersManagePage from '../pages/UsersManagePage';
 
 function AppRouter() {
   return (
@@ -57,6 +58,14 @@ function AppRouter() {
           element={
             <ProtectedRoute>
               <BrandsManagePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/users"
+          element={
+            <ProtectedRoute>
+              <UsersManagePage />
             </ProtectedRoute>
           }
         />
