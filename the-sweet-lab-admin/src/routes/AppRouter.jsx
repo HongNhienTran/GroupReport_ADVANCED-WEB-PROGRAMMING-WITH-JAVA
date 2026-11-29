@@ -8,7 +8,6 @@ import OrdersManagePage from '../pages/OrdersManagePage';
 import ProductFormPage from '../pages/ProductFormPage';
 import ProductsManagePage from '../pages/ProductsManagePage';
 import UsersManagePage from '../pages/UsersManagePage';
-import OrdersManagePage from '../pages/OrdersManagePage';
 import FlashSalesManagePage from '../pages/FlashSalesManagePage';
 import VouchersManagePage from '../pages/VouchersManagePage';
 import ReviewsManagePage from '../pages/ReviewsManagePage';
@@ -86,15 +85,6 @@ function AppRouter() {
           element={
             <ProtectedRoute>
               <UsersManagePage />
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="/orders"
-          element={
-            <ProtectedRoute>
-              <OrdersManagePage />
             </ProtectedRoute>
           }
         />
