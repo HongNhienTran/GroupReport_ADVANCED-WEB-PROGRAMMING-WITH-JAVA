@@ -26,6 +26,12 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUploadLimit() {
+        var status = HttpStatus.PAYLOAD_TOO_LARGE;
+        return ResponseEntity.status(status).body(ApiResponse.error(status, "Tệp hoặc tổng dung lượng tải lên vượt giới hạn."));
+    }
+
     @ExceptionHandler(AppException.class)
     public ResponseEntity<ApiResponse<Void>> handleAppException(AppException ex) {
         return ResponseEntity

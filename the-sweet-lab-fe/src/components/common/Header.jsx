@@ -3,10 +3,12 @@ import { Link, NavLink } from 'react-router-dom';
 import { ChevronDown, Heart, LogIn, LogOut, ShoppingCart, User } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
+import { useWishlist } from '../../context/WishlistContext';
 
 function Header() {
   const { user, isAuthenticated, logout } = useAuth();
   const { totalQuantity } = useCart();
+  const { products, loading, loadError } = useWishlist();
   const [menuOpen, setMenuOpen] = useState(false);
 
   const initial = user?.fullName ? user.fullName.trim().charAt(0).toUpperCase() : 'U';
@@ -38,10 +40,12 @@ function Header() {
           </nav>
 
           <div className="header-actions">
-            <button type="button" className="icon-badge-btn" aria-label="Yêu thích">
+            <Link to="/products?view=wishlist" className="icon-badge-btn" aria-label="Yêu thích">
               <Heart size={20} />
-              <span className="badge-count red">0</span>
-            </button>
+              {!loading && !loadError && products.length > 0 && (
+                <span className="badge-count red">{products.length}</span>
+              )}
+            </Link>
             <Link to="/cart" className="icon-badge-btn" aria-label="Giỏ hàng">
               <ShoppingCart size={20} />
               <span className="badge-count green">{totalQuantity}</span>

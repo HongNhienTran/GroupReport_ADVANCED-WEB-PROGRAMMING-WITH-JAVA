@@ -1,6 +1,8 @@
 package com.sweetlab.backend.entity;
 
+import com.sweetlab.backend.enums.ReviewStatus;
 import jakarta.persistence.*;
+import org.hibernate.annotations.ColumnDefault;
 import lombok.*;
 
 import java.time.LocalDateTime;
@@ -36,6 +38,12 @@ public class Review {
 
     @Column(columnDefinition = "TEXT")
     private String comment;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "moderation_status", nullable = false)
+    @ColumnDefault("'VISIBLE'")
+    @Builder.Default
+    private ReviewStatus moderationStatus = ReviewStatus.VISIBLE;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

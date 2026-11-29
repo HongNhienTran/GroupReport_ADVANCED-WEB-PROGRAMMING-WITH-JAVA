@@ -20,6 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Optional;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -35,16 +36,24 @@ class CartServiceTest {
 
     @Mock
     private CartRepository cartRepository;
+
     @Mock
     private UserRepository userRepository;
+
     @Mock
     private ProductRepository productRepository;
+
     @Mock
     private ProductVariantRepository variantRepository;
+
     @Mock
     private UserBehaviorLogRepository behaviorLogRepository;
+
     @Mock
     private CartMapper cartMapper;
+
+    @Mock
+    private FlashSaleService flashSales;
 
     @InjectMocks
     private CartServiceImpl cartService;
@@ -96,17 +105,30 @@ class CartServiceTest {
         req.setVariantId(100L);
         req.setQuantity(2);
 
-        when(userRepository.findByAccountId(2L)).thenReturn(Optional.of(sampleUser));
-        when(cartRepository.findByUserId(2L)).thenReturn(Optional.of(userCart));
-        when(variantRepository.findById(100L)).thenReturn(Optional.of(activeVariant));
-        when(cartRepository.save(userCart)).thenReturn(userCart);
-        when(cartMapper.toResponse(userCart)).thenReturn(CartResponse.builder().cartId(10L).totalQuantity(2).build());
+        when(userRepository.findByAccountId(2L))
+                .thenReturn(Optional.of(sampleUser));
+
+        when(cartRepository.findByUserId(2L))
+                .thenReturn(Optional.of(userCart));
+
+        when(variantRepository.findById(100L))
+                .thenReturn(Optional.of(activeVariant));
+
+        when(cartRepository.save(userCart))
+                .thenReturn(userCart);
+
+        when(cartMapper.toResponse(userCart, Map.of()))
+                .thenReturn(CartResponse.builder()
+                        .cartId(10L)
+                        .totalQuantity(2)
+                        .build());
 
         CartResponse response = cartService.addItem(2L, req);
 
         assertThat(response.getTotalQuantity()).isEqualTo(2);
         assertThat(userCart.getItems()).hasSize(1);
         assertThat(userCart.getItems().get(0).getQuantity()).isEqualTo(2);
+
         verify(behaviorLogRepository).save(any(UserBehaviorLog.class));
     }
 
@@ -114,13 +136,19 @@ class CartServiceTest {
     @DisplayName("addItem() - Ném BadRequestException khi biến thể không còn hoạt động")
     void addItem_inactiveVariant_throwsBadRequest() {
         activeVariant.setActive(false);
+
         CartItemRequest req = new CartItemRequest();
         req.setVariantId(100L);
         req.setQuantity(1);
 
-        when(userRepository.findByAccountId(2L)).thenReturn(Optional.of(sampleUser));
-        when(cartRepository.findByUserId(2L)).thenReturn(Optional.of(userCart));
-        when(variantRepository.findById(100L)).thenReturn(Optional.of(activeVariant));
+        when(userRepository.findByAccountId(2L))
+                .thenReturn(Optional.of(sampleUser));
+
+        when(cartRepository.findByUserId(2L))
+                .thenReturn(Optional.of(userCart));
+
+        when(variantRepository.findById(100L))
+                .thenReturn(Optional.of(activeVariant));
 
         assertThatThrownBy(() -> cartService.addItem(2L, req))
                 .isInstanceOf(BadRequestException.class)
@@ -134,9 +162,14 @@ class CartServiceTest {
         req.setVariantId(100L);
         req.setQuantity(15);
 
-        when(userRepository.findByAccountId(2L)).thenReturn(Optional.of(sampleUser));
-        when(cartRepository.findByUserId(2L)).thenReturn(Optional.of(userCart));
-        when(variantRepository.findById(100L)).thenReturn(Optional.of(activeVariant));
+        when(userRepository.findByAccountId(2L))
+                .thenReturn(Optional.of(sampleUser));
+
+        when(cartRepository.findByUserId(2L))
+                .thenReturn(Optional.of(userCart));
+
+        when(variantRepository.findById(100L))
+                .thenReturn(Optional.of(activeVariant));
 
         assertThatThrownBy(() -> cartService.addItem(2L, req))
                 .isInstanceOf(BadRequestException.class)
@@ -152,15 +185,26 @@ class CartServiceTest {
                 .productVariant(activeVariant)
                 .quantity(2)
                 .build();
+
         userCart.getItems().add(existing);
 
         UpdateCartItemRequest req = new UpdateCartItemRequest();
         req.setQuantity(0);
 
-        when(userRepository.findByAccountId(2L)).thenReturn(Optional.of(sampleUser));
-        when(cartRepository.findByUserId(2L)).thenReturn(Optional.of(userCart));
-        when(cartRepository.save(userCart)).thenReturn(userCart);
-        when(cartMapper.toResponse(userCart)).thenReturn(CartResponse.builder().cartId(10L).totalQuantity(0).build());
+        when(userRepository.findByAccountId(2L))
+                .thenReturn(Optional.of(sampleUser));
+
+        when(cartRepository.findByUserId(2L))
+                .thenReturn(Optional.of(userCart));
+
+        when(cartRepository.save(userCart))
+                .thenReturn(userCart);
+
+        when(cartMapper.toResponse(userCart, Map.of()))
+                .thenReturn(CartResponse.builder()
+                        .cartId(10L)
+                        .totalQuantity(0)
+                        .build());
 
         cartService.updateItemQuantity(2L, 100L, req);
 
@@ -173,8 +217,11 @@ class CartServiceTest {
         UpdateCartItemRequest req = new UpdateCartItemRequest();
         req.setQuantity(3);
 
-        when(userRepository.findByAccountId(2L)).thenReturn(Optional.of(sampleUser));
-        when(cartRepository.findByUserId(2L)).thenReturn(Optional.of(userCart));
+        when(userRepository.findByAccountId(2L))
+                .thenReturn(Optional.of(sampleUser));
+
+        when(cartRepository.findByUserId(2L))
+                .thenReturn(Optional.of(userCart));
 
         assertThatThrownBy(() -> cartService.updateItemQuantity(2L, 999L, req))
                 .isInstanceOf(ResourceNotFoundException.class);
@@ -189,6 +236,7 @@ class CartServiceTest {
                 .productVariant(activeVariant)
                 .quantity(7)
                 .build();
+
         userCart.getItems().add(userItem);
 
         Cart guestCart = Cart.builder()
@@ -196,6 +244,7 @@ class CartServiceTest {
                 .guestSessionId("guest-abc")
                 .items(new ArrayList<>())
                 .build();
+
         guestCart.getItems().add(CartItem.builder()
                 .id(new CartItemId(20L, 100L))
                 .cart(guestCart)
@@ -203,16 +252,29 @@ class CartServiceTest {
                 .quantity(6) // 7 + 6 = 13 -> capped at stock 10
                 .build());
 
-        when(userRepository.findByAccountId(2L)).thenReturn(Optional.of(sampleUser));
-        when(cartRepository.findByUserId(2L)).thenReturn(Optional.of(userCart));
-        when(cartRepository.findByGuestSessionId("guest-abc")).thenReturn(Optional.of(guestCart));
-        when(cartRepository.save(userCart)).thenReturn(userCart);
-        when(cartMapper.toResponse(userCart)).thenReturn(CartResponse.builder().cartId(10L).totalQuantity(10).build());
+        when(userRepository.findByAccountId(2L))
+                .thenReturn(Optional.of(sampleUser));
+
+        when(cartRepository.findByUserId(2L))
+                .thenReturn(Optional.of(userCart));
+
+        when(cartRepository.findByGuestSessionId("guest-abc"))
+                .thenReturn(Optional.of(guestCart));
+
+        when(cartRepository.save(userCart))
+                .thenReturn(userCart);
+
+        when(cartMapper.toResponse(userCart, Map.of()))
+                .thenReturn(CartResponse.builder()
+                        .cartId(10L)
+                        .totalQuantity(10)
+                        .build());
 
         CartResponse response = cartService.mergeGuestCart(2L, "guest-abc");
 
         assertThat(response.getTotalQuantity()).isEqualTo(10);
         assertThat(userCart.getItems().get(0).getQuantity()).isEqualTo(10);
+
         verify(cartRepository).delete(guestCart);
     }
 }

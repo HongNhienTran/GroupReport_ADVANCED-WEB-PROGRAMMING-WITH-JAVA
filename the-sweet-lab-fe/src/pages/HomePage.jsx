@@ -10,7 +10,6 @@ import MainLayout from '../layouts/MainLayout';
 function HomePage() {
   const [categories, setCategories] = useState([]);
   const [brands, setBrands] = useState([]);
-  const [flashSaleProducts, setFlashSaleProducts] = useState([]);
   const [recommendedProducts, setRecommendedProducts] = useState([]);
   const [activeCategoryId, setActiveCategoryId] = useState(null);
   const [loadingProducts, setLoadingProducts] = useState(true);
@@ -18,10 +17,9 @@ function HomePage() {
   useEffect(() => {
     const fetchInitialData = async () => {
       try {
-        const [catResult, brandResult, prodResult, recResult] = await Promise.allSettled([
+        const [catResult, brandResult, recResult] = await Promise.allSettled([
           catalogApi.getCategories(),
           catalogApi.getBrands(),
-          catalogApi.getProducts({ page: 0, size: 8, sortBy: 'id', sortDir: 'asc' }),
           aiApi.getRecommendations({ limit: 8 }),
         ]);
 
@@ -37,18 +35,14 @@ function HomePage() {
           console.error('Failed to load brands:', brandResult.reason);
         }
 
-        if (prodResult.status === 'fulfilled') {
-          const items = prodResult.value.data?.content || [];
-          setFlashSaleProducts(items);
-        } else {
-          console.error('Failed to load products:', prodResult.reason);
-        }
-
         if (recResult.status === 'fulfilled') {
           setRecommendedProducts(recResult.value.data || []);
-        } else if (prodResult.status === 'fulfilled') {
-          setRecommendedProducts(prodResult.value.data?.content || []);
+        } else {
+          const fallback = await catalogApi.getProducts({ page: 0, size: 8, sortBy: 'id', sortDir: 'asc' });
+          setRecommendedProducts(fallback.data?.content || []);
         }
+      } catch (err) {
+        console.error('Failed to load products:', err);
       } finally {
         setLoadingProducts(false);
       }
@@ -81,7 +75,7 @@ function HomePage() {
   return (
     <MainLayout>
       <HeroSection categories={categories} onSearch={loadProducts} />
-      <FlashSaleSection products={flashSaleProducts} />
+      <FlashSaleSection />
       <RecommendationSection
         categories={categories}
         products={recommendedProducts}

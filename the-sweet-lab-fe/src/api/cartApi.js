@@ -2,16 +2,18 @@ import axiosClient from './axiosClient';
 import { getGuestSessionId } from '../utils/guestSession';
 
 export const cartApi = {
-  getCart: () =>
+  getCart: (signal) =>
     axiosClient.get('/cart', {
+      signal,
       params: { guestSessionId: getGuestSessionId() },
     }),
 
-  addItem: ({ productId = null, variantId = null, quantity = 1 }) =>
+  addItem: ({ productId = null, variantId = null, saleId, quantity = 1 }) =>
     axiosClient.post('/cart/items', {
       guestSessionId: getGuestSessionId(),
       productId,
       variantId,
+      saleId,
       quantity,
     }),
 

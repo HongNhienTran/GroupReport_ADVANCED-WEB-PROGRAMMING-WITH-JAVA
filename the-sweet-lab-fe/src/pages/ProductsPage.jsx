@@ -7,15 +7,20 @@ import FlashSaleSection from '../components/homepage/FlashSaleSection';
 import Pagination from '../components/products/Pagination';
 import ProductFilterSidebar from '../components/products/ProductFilterSidebar';
 import MainLayout from '../layouts/MainLayout';
+import WishlistPage from './WishlistPage';
 
 const PAGE_SIZE = 8;
 
 function ProductsPage() {
+  const [searchParams] = useSearchParams();
+  return searchParams.get('view') === 'wishlist' ? <WishlistPage /> : <CatalogPage />;
+}
+
+function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [categories, setCategories] = useState([]);
   const [nutritionTags, setNutritionTags] = useState([]);
-  const [flashSaleProducts, setFlashSaleProducts] = useState([]);
 
   const [products, setProducts] = useState([]);
   const [pageInfo, setPageInfo] = useState({ page: 0, totalPages: 0, totalElements: 0 });
@@ -35,14 +40,12 @@ function ProductsPage() {
 
   useEffect(() => {
     const loadMetadata = async () => {
-      const [catRes, tagRes, flashRes] = await Promise.allSettled([
+      const [catRes, tagRes] = await Promise.allSettled([
         catalogApi.getCategories(),
         catalogApi.getNutritionTags(),
-        catalogApi.getProducts({ page: 0, size: 8, sortBy: 'id', sortDir: 'asc' }),
       ]);
       if (catRes.status === 'fulfilled') setCategories(catRes.value.data || []);
       if (tagRes.status === 'fulfilled') setNutritionTags(tagRes.value.data || []);
-      if (flashRes.status === 'fulfilled') setFlashSaleProducts(flashRes.value.data?.content || []);
     };
     loadMetadata();
   }, []);
@@ -121,7 +124,7 @@ function ProductsPage() {
   return (
     <MainLayout>
       <div className="products-page-wrap">
-        <FlashSaleSection products={flashSaleProducts} />
+        <FlashSaleSection />
 
         <div className="container-wide">
           <div className="catalog-header-bar">

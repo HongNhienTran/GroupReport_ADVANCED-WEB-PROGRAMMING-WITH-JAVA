@@ -1,44 +1,58 @@
-import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { ArrowRight, ChevronRight, Heart, ShieldAlert, ShoppingCart, Star } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowRight, ChevronRight, ShieldAlert, ShoppingCart, Star } from 'lucide-react';
 import { aiApi } from '../api/aiApi';
 import { catalogApi } from '../api/catalogApi';
 import { useCart } from '../context/CartContext';
 import ProductCard from '../components/common/ProductCard';
+import WishlistButton from '../components/common/WishlistButton';
 import NutritionFactsTable from '../components/product-detail/NutritionFactsTable';
 import ProductGallery from '../components/product-detail/ProductGallery';
 import ProductReviewsSection from '../components/product-detail/ProductReviewsSection';
 import MainLayout from '../layouts/MainLayout';
 import { formatCurrency } from '../utils/format';
+import { useActiveFlashSales } from '../hooks/useActiveFlashSales';
+import { findVariantOffer, flashDiscountPercent } from '../utils/flashSalePricing';
 
 function ProductDetailPage() {
   const { slug } = useParams();
+  const [params, setParams] = useSearchParams();
+  const { live, sales, error: saleError, retry } = useActiveFlashSales();
   const { addToCart } = useCart();
 
   const [product, setProduct] = useState(null);
-  const [selectedVariant, setSelectedVariant] = useState(null);
   const [quantity, setQuantity] = useState(1);
   const [addedMsg, setAddedMsg] = useState('');
+  const [adding, setAdding] = useState(false);
   const [relatedProducts, setRelatedProducts] = useState([]);
   const [recommendedProducts, setRecommendedProducts] = useState([]);
-  const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  const updateReviewSummary = useCallback((productId, averageRating, reviewCount) => {
+    setProduct((current) => {
+      if (current?.id !== productId ||
+          (current.averageRating === averageRating && current.reviewCount === reviewCount)) return current;
+      return { ...current, averageRating, reviewCount };
+    });
+  }, []);
+
   useEffect(() => {
+    let current = true;
     const loadDetail = async () => {
       setLoading(true);
       setQuantity(1);
+      setAddedMsg('');
       try {
         const res = await catalogApi.getProductBySlug(slug);
+        if (!current) return;
         const detail = res.data;
         setProduct(detail);
-        setSelectedVariant(detail?.variants?.[0] || null);
 
         if (detail?.id) {
           aiApi.trackEvent({ productId: detail.id, actionType: 'VIEW' });
         }
 
-        const [relRes, recRes, revRes] = await Promise.allSettled([
+        const [relRes, recRes] = await Promise.allSettled([
           detail?.category?.id
             ? catalogApi.getProducts({
                 categoryId: detail.category.id,
@@ -49,9 +63,9 @@ function ProductDetailPage() {
               })
             : Promise.resolve({ data: { content: [] } }),
           aiApi.getRecommendations({ limit: 9 }),
-          detail?.id ? catalogApi.getProductReviews(detail.id) : Promise.resolve({ data: [] }),
         ]);
 
+        if (!current) return;
         if (relRes.status === 'fulfilled') {
           const items = (relRes.value.data?.content || [])
             .filter((item) => item.id !== detail.id)
@@ -66,21 +80,18 @@ function ProductDetailPage() {
           setRecommendedProducts(recItems);
         }
 
-        if (revRes.status === 'fulfilled') {
-          setReviews(revRes.value.data || []);
-        } else {
-          setReviews([]);
-        }
       } catch (err) {
+        if (!current) return;
         console.error('Failed to load product detail:', err);
         setProduct(null);
       } finally {
-        setLoading(false);
+        if (current) setLoading(false);
       }
     };
 
     loadDetail();
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    return () => { current = false; };
   }, [slug]);
 
   if (loading) {
@@ -106,8 +117,39 @@ function ProductDetailPage() {
     );
   }
 
-  const activePrice = selectedVariant?.price ?? 0;
-  const activeOriginal = selectedVariant?.originalPrice;
+  const selectedVariant = product.variants?.find((variant) => String(variant.id) === params.get('variantId'))
+    ?? product.variants?.[0];
+  const offer = findVariantOffer(live, product.id, selectedVariant?.id);
+  const activePrice = offer?.flashSalePrice ?? selectedVariant?.price ?? 0;
+  const activeOriginal = offer?.regularPrice ?? selectedVariant?.originalPrice;
+  const available = offer?.remaining ?? selectedVariant?.stockQuantity ?? 0;
+  const purchaseQuantity = Math.min(quantity, available);
+  const fromSale = params.has('saleId');
+  const checkingPrice = fromSale && sales === null && !saleError;
+
+  function selectVariant(variant) {
+    const next = new URLSearchParams(params);
+    next.set('variantId', variant.id);
+    next.delete('saleId');
+    setParams(next, { replace: true, preventScrollReset: true });
+    setQuantity(1);
+    setAddedMsg('');
+  }
+
+  async function addSelectedVariant() {
+    setAdding(true);
+    try {
+      const cart = await addToCart({ variantId: selectedVariant.id, saleId: offer?.saleId, quantity: purchaseQuantity });
+      const line = cart.items.find((item) => item.variantId === selectedVariant.id);
+      setAddedMsg(line && Number(line.unitPrice) !== Number(activePrice)
+        ? `Đã thêm vào giỏ. Giá hiện tại là ${formatCurrency(line.unitPrice)}.`
+        : 'Đã thêm vào giỏ hàng!');
+    } catch (err) {
+      setAddedMsg(err.response?.data?.message || 'Không thể thêm vào giỏ hàng.');
+    } finally {
+      setAdding(false);
+    }
+  }
 
   return (
     <MainLayout>
@@ -149,11 +191,15 @@ function ProductDetailPage() {
             </div>
 
             <div className="detail-price-row">
-              <span className="detail-price">{formatCurrency(activePrice)}</span>
-              {activeOriginal && activeOriginal > activePrice && (
+              <span className="detail-price">{checkingPrice ? 'Đang kiểm tra giá…' : formatCurrency(activePrice)}</span>
+              {!checkingPrice && activeOriginal > activePrice && (
                 <span className="detail-original-price">{formatCurrency(activeOriginal)}</span>
               )}
+              {offer && <span className="detail-cat-pill">Flash Sale −{flashDiscountPercent(offer)}% · Còn {offer.remaining} suất</span>}
             </div>
+            {saleError && <p role="alert">Chưa xác minh được giá Flash Sale. <button type="button" onClick={retry}>Thử lại</button></p>}
+            {fromSale && !offer && !saleError && !checkingPrice &&
+              <p role="status">Ưu đãi đã hết suất hoặc không còn hiệu lực. Giá hiển thị là giá bán hiện tại.</p>}
 
             {product.variants && product.variants.length > 0 && (
               <div>
@@ -167,7 +213,7 @@ function ProductDetailPage() {
                       key={variant.id}
                       type="button"
                       className={`variant-btn ${selectedVariant?.id === variant.id ? 'active' : ''}`}
-                      onClick={() => setSelectedVariant(variant)}
+                      onClick={() => selectVariant(variant)}
                     >
                       {variant.name}
                     </button>
@@ -180,19 +226,15 @@ function ProductDetailPage() {
               <div className="qty-control">
                 <button
                   type="button"
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  onClick={() => setQuantity(Math.max(1, purchaseQuantity - 1))}
                   aria-label="Giảm số lượng"
                 >
                   -
                 </button>
-                <span>{quantity}</span>
+                <span>{purchaseQuantity}</span>
                 <button
                   type="button"
-                  onClick={() =>
-                    setQuantity((q) =>
-                      Math.min(selectedVariant?.stockQuantity || 99, q + 1)
-                    )
-                  }
+                  onClick={() => setQuantity(Math.min(available, purchaseQuantity + 1))}
                   aria-label="Tăng số lượng"
                 >
                   +
@@ -202,26 +244,16 @@ function ProductDetailPage() {
               <button
                 type="button"
                 className="detail-add-btn"
-                onClick={async () => {
-                  if (!selectedVariant) return;
-                  await addToCart({ variantId: selectedVariant.id, quantity });
-                  setAddedMsg('Đã thêm vào giỏ hàng!');
-                  setTimeout(() => setAddedMsg(''), 2000);
-                }}
+                disabled={adding || purchaseQuantity < 1 || checkingPrice || (fromSale && saleError)}
+                onClick={addSelectedVariant}
               >
                 <ShoppingCart size={18} />
-                <span>{addedMsg || 'Thêm vào giỏ hàng'}</span>
+                <span>{adding ? 'Đang thêm…' : 'Thêm vào giỏ hàng'}</span>
               </button>
 
-              <button
-                type="button"
-                className="icon-badge-btn"
-                style={{ border: '1px solid var(--border)', width: '44px', height: '44px' }}
-                aria-label="Lưu vào yêu thích"
-              >
-                <Heart size={18} />
-              </button>
+              <WishlistButton productId={product.id} detail />
             </div>
+            {addedMsg && <p role="status">{addedMsg}</p>}
 
             <div className="detail-info-card">
               <div>
@@ -249,9 +281,11 @@ function ProductDetailPage() {
         <NutritionFactsTable nutritionFacts={product.nutritionFacts} />
 
         <ProductReviewsSection
-          reviews={reviews}
+          key={product.id}
+          productId={product.id}
           averageRating={product.averageRating}
           reviewCount={product.reviewCount}
+          onSummaryChange={updateReviewSummary}
         />
 
         {relatedProducts.length > 0 && (

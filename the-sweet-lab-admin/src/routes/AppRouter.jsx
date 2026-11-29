@@ -7,12 +7,17 @@ import DashboardPage from '../pages/DashboardPage';
 import ProductFormPage from '../pages/ProductFormPage';
 import ProductsManagePage from '../pages/ProductsManagePage';
 import UsersManagePage from '../pages/UsersManagePage';
+import OrdersManagePage from '../pages/OrdersManagePage';
+import FlashSalesManagePage from '../pages/FlashSalesManagePage';
+import VouchersManagePage from '../pages/VouchersManagePage';
+import ReviewsManagePage from '../pages/ReviewsManagePage';
 
 function AppRouter() {
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<AdminLoginPage />} />
+
         <Route
           path="/"
           element={
@@ -21,6 +26,7 @@ function AppRouter() {
             </ProtectedRoute>
           }
         />
+
         <Route
           path="/products"
           element={
@@ -29,6 +35,7 @@ function AppRouter() {
             </ProtectedRoute>
           }
         />
+
         <Route
           path="/products/new"
           element={
@@ -37,6 +44,7 @@ function AppRouter() {
             </ProtectedRoute>
           }
         />
+
         <Route
           path="/products/:id/edit"
           element={
@@ -45,6 +53,7 @@ function AppRouter() {
             </ProtectedRoute>
           }
         />
+
         <Route
           path="/categories"
           element={
@@ -53,6 +62,7 @@ function AppRouter() {
             </ProtectedRoute>
           }
         />
+
         <Route
           path="/brands"
           element={
@@ -61,11 +71,48 @@ function AppRouter() {
             </ProtectedRoute>
           }
         />
+
         <Route
           path="/users"
           element={
             <ProtectedRoute>
               <UsersManagePage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/orders"
+          element={
+            <ProtectedRoute>
+              <OrdersManagePage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/vouchers"
+          element={
+            <ProtectedRoute>
+              <VouchersManagePage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/flash-sales"
+          element={
+            <ProtectedRoute>
+              <FlashSalesManagePage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/reviews"
+          element={
+            <ProtectedRoute>
+              <ReviewsManagePage />
             </ProtectedRoute>
           }
         />

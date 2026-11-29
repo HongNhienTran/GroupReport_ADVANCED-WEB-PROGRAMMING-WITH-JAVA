@@ -13,6 +13,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { orderApi } from '../api/orderApi';
+import OrderReviewAction from '../components/review/OrderReviewAction';
 import { useAuth } from '../context/AuthContext';
 import MainLayout from '../layouts/MainLayout';
 import { formatCurrency, getCategoryImage } from '../utils/format';
@@ -466,6 +467,7 @@ function OrdersPage() {
                                 {item.sku ? ` (${item.sku})` : ''} • Đơn giá:{' '}
                                 {formatCurrency(item.unitPrice)} × {item.quantity}
                               </div>
+                              {order.status === 'DELIVERED' && <OrderReviewAction orderId={order.id} item={item} fallbackImg={fallbackImg} />}
                             </div>
 
                             <strong style={{ fontSize: '14.5px', color: 'var(--navy)' }}>
