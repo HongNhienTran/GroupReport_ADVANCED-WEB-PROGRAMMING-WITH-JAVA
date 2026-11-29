@@ -40,7 +40,8 @@ public class SecurityConfig {
             "/api/v1/tracking/events",
             "/api/v1/cart",
             "/api/v1/cart/items",
-            "/api/v1/cart/items/**"
+            "/api/v1/cart/items/**",
+            "/api/v1/ai/advisor/**"
     };
 
     private static final String[] PUBLIC_GET_ENDPOINTS = {

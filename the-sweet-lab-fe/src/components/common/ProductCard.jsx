@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Heart, Plus, Star } from 'lucide-react';
+import { Check, Plus, Star } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { formatCurrency, getCategoryImage } from '../../utils/format';
+import WishlistButton from './WishlistButton';
 
 function ProductCard({ product, badgeLabel, discountPercent }) {
   const { addToCart } = useCart();
@@ -43,9 +44,7 @@ function ProductCard({ product, badgeLabel, discountPercent }) {
           />
         </Link>
         {discountPercent ? <span className="discount-badge">-{discountPercent}%</span> : null}
-        <button type="button" className="wishlist-btn" aria-label="Thêm vào yêu thích">
-          <Heart size={15} />
-        </button>
+        <WishlistButton productId={product.id} />
         {primaryTag && <span className="card-tag-pill">{primaryTag}</span>}
       </div>
 

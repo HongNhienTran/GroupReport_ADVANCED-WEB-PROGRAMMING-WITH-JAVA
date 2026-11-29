@@ -8,6 +8,11 @@ import {
   Package,
   PanelLeftClose,
   PanelLeftOpen,
+  ShoppingBag,
+  Users,
+  MessageSquare,
+  Ticket,
+  Zap,
 } from 'lucide-react';
 import { useAdminAuth } from '../context/AdminAuthContext';
 
@@ -18,7 +23,9 @@ function AdminLayout({ title, children }) {
     () => localStorage.getItem('adminSidebarCollapsed') === 'true'
   );
 
-  const initial = user?.fullName ? user.fullName.trim().charAt(0).toUpperCase() : 'A';
+  const initial = user?.fullName
+    ? user.fullName.trim().charAt(0).toUpperCase()
+    : 'A';
 
   const toggleSidebar = () => {
     setCollapsed((prev) => {
@@ -43,6 +50,7 @@ function AdminLayout({ title, children }) {
             </div>
             <div className="admin-brand-sub">ADMIN PORTAL</div>
           </div>
+
           <button
             type="button"
             className="sidebar-toggle-btn"
@@ -50,7 +58,11 @@ function AdminLayout({ title, children }) {
             title={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
             aria-label="Thu gọn/Mở rộng sidebar"
           >
-            {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+            {collapsed ? (
+              <PanelLeftOpen size={17} />
+            ) : (
+              <PanelLeftClose size={17} />
+            )}
           </button>
         </div>
 
@@ -64,6 +76,7 @@ function AdminLayout({ title, children }) {
             <LayoutDashboard size={18} />
             <span>Tổng quan</span>
           </NavLink>
+
           <NavLink
             to="/products"
             title="Sản phẩm"
@@ -72,6 +85,7 @@ function AdminLayout({ title, children }) {
             <Package size={18} />
             <span>Sản phẩm</span>
           </NavLink>
+
           <NavLink
             to="/categories"
             title="Danh mục"
@@ -80,6 +94,7 @@ function AdminLayout({ title, children }) {
             <FolderTree size={18} />
             <span>Danh mục</span>
           </NavLink>
+
           <NavLink
             to="/brands"
             title="Nhãn hàng"
@@ -88,18 +103,68 @@ function AdminLayout({ title, children }) {
             <Award size={18} />
             <span>Nhãn hàng</span>
           </NavLink>
+
+          <NavLink
+            to="/orders"
+            title="Đơn hàng"
+            className={({ isActive }) => `admin-nav-link ${isActive ? 'active' : ''}`}
+          >
+            <ShoppingBag size={18} />
+            <span>Đơn hàng</span>
+          </NavLink>
+          <NavLink
+            to="/users"
+            title="Người dùng"
+            className={({ isActive }) => `admin-nav-link ${isActive ? 'active' : ''}`}
+          >
+            <Users size={18} />
+            <span>Người dùng</span>
+          </NavLink>
+
+          <NavLink
+            to="/vouchers"
+            title="Voucher"
+            className={({ isActive }) => `admin-nav-link ${isActive ? 'active' : ''}`}
+          >
+            <Ticket size={18} />
+            <span>Voucher</span>
+          </NavLink>
+
+          <NavLink
+            to="/flash-sales"
+            title="Flash Sale"
+            className={({ isActive }) => `admin-nav-link ${isActive ? 'active' : ''}`}
+          >
+            <Zap size={18} />
+            <span>Flash Sale</span>
+          </NavLink>
+
+          <NavLink
+            to="/reviews"
+            title="Quản lý đánh giá"
+            className={({ isActive }) => `admin-nav-link ${isActive ? 'active' : ''}`}
+          >
+            <MessageSquare size={18} />
+            <span>Quản lý đánh giá</span>
+          </NavLink>
         </nav>
       </aside>
 
       <div className="admin-main">
         <header className="admin-topbar">
           <div className="admin-topbar-title">{title}</div>
+
           <div className="admin-user-bar">
             <div className="admin-user-chip">
               <span className="admin-avatar">{initial}</span>
               <span>{user?.fullName || 'Administrator'}</span>
             </div>
-            <button type="button" className="btn-logout" onClick={handleLogout}>
+
+            <button
+              type="button"
+              className="btn-logout"
+              onClick={handleLogout}
+            >
               <LogOut size={15} />
               <span>Đăng xuất</span>
             </button>

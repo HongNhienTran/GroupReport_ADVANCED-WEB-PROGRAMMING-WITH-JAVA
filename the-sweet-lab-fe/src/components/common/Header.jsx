@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { ChevronDown, Heart, LogIn, LogOut, ShoppingCart, User } from 'lucide-react';
+import { ChevronDown, Heart, LogIn, LogOut, Package, ShoppingCart, User } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
+import { useWishlist } from '../../context/WishlistContext';
 
 function Header() {
   const { user, isAuthenticated, logout } = useAuth();
   const { totalQuantity } = useCart();
+  const { products, loading, loadError } = useWishlist();
   const [menuOpen, setMenuOpen] = useState(false);
 
   const initial = user?.fullName ? user.fullName.trim().charAt(0).toUpperCase() : 'U';
@@ -29,19 +31,21 @@ function Header() {
             <NavLink to="/products" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               Sản phẩm
             </NavLink>
-            <a href="/#brands" className="nav-link">
-              Cẩm nang
-            </a>
-            <a href="/#about-sweet-lab" className="nav-link">
+            <NavLink to="/ai-tools" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              Công cụ AI
+            </NavLink>
+            <NavLink to="/about" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               Giới thiệu
-            </a>
+            </NavLink>
           </nav>
 
           <div className="header-actions">
-            <button type="button" className="icon-badge-btn" aria-label="Yêu thích">
+            <Link to="/products?view=wishlist" className="icon-badge-btn" aria-label="Yêu thích">
               <Heart size={20} />
-              <span className="badge-count red">0</span>
-            </button>
+              {!loading && !loadError && products.length > 0 && (
+                <span className="badge-count red">{products.length}</span>
+              )}
+            </Link>
             <Link to="/cart" className="icon-badge-btn" aria-label="Giỏ hàng">
               <ShoppingCart size={20} />
               <span className="badge-count green">{totalQuantity}</span>
@@ -67,6 +71,14 @@ function Header() {
                     >
                       <User size={15} />
                       <span>Trang cá nhân</span>
+                    </Link>
+                    <Link
+                      to="/orders"
+                      className="user-dropdown-item"
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      <Package size={15} />
+                      <span>Đơn hàng của tôi</span>
                     </Link>
                     <button
                       type="button"

@@ -1,6 +1,7 @@
 package com.sweetlab.backend.mapper;
 
 import com.sweetlab.backend.dto.response.CartResponse;
+import com.sweetlab.backend.dto.response.FlashSaleQuote;
 import com.sweetlab.backend.entity.Cart;
 import com.sweetlab.backend.entity.CartItem;
 import com.sweetlab.backend.entity.Product;
@@ -11,13 +12,14 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 @Component
 public class CartMapper {
 
-    public CartResponse toResponse(Cart cart) {
+    public CartResponse toResponse(Cart cart, Map<Long, FlashSaleQuote> quotes) {
         List<CartResponse.CartItemResponse> itemResponses = cart.getItems().stream()
-                .map(this::toItemResponse)
+                .map(item -> toItemResponse(item, quotes.get(item.getProductVariant().getId())))
                 .toList();
 
         int totalQty = itemResponses.stream()
@@ -36,7 +38,7 @@ public class CartMapper {
                 .build();
     }
 
-    private CartResponse.CartItemResponse toItemResponse(CartItem item) {
+    private CartResponse.CartItemResponse toItemResponse(CartItem item, FlashSaleQuote quote) {
         ProductVariant variant = item.getProductVariant();
         Product product = variant.getProduct();
 
@@ -49,7 +51,8 @@ public class CartMapper {
                         .map(ProductImage::getImageUrl)
                         .orElse(null));
 
-        BigDecimal lineTotal = variant.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
+        BigDecimal unitPrice = quote != null && quote.covers(item.getQuantity()) ? quote.unitPrice() : variant.getPrice();
+        BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(item.getQuantity()));
 
         return CartResponse.CartItemResponse.builder()
                 .productId(product.getId())
@@ -61,7 +64,7 @@ public class CartMapper {
                 .sku(variant.getSku())
                 .weightGram(variant.getWeightGram())
                 .thumbnailUrl(thumbnail)
-                .unitPrice(variant.getPrice())
+                .unitPrice(unitPrice)
                 .quantity(item.getQuantity())
                 .lineTotal(lineTotal)
                 .stockQuantity(variant.getStockQuantity())

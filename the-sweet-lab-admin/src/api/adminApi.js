@@ -23,6 +23,15 @@ export const adminApi = {
   updateProduct: (id, payload) => axiosClient.put(`/admin/products/${id}`, payload),
   deleteProduct: (id) => axiosClient.delete(`/admin/products/${id}`),
 
+  // Admin Users [Bảo]
+  getUsers: (params) => axiosClient.get('/admin/users', { params }),
+  updateUserStatus: (accountId, status) =>
+    axiosClient.put(`/admin/users/${accountId}/status`, { status }),
+
+  // Admin Reports [Bảo]
+  getReportOverview: (params) => axiosClient.get('/admin/reports/overview', { params }),
+  getTopProducts: (limit = 5) => axiosClient.get('/admin/reports/top-products', { params: { limit } }),
+
   // Cloudinary Media Upload
   uploadImage: (file, folder = 'the-sweet-lab/products') => {
     const formData = new FormData();

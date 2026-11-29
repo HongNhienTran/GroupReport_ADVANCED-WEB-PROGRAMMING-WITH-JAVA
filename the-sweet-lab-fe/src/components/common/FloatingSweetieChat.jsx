@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { LogIn, MessageCircle, Send, X } from 'lucide-react';
+import { LogIn, Maximize2, MessageCircle, Minus, Send, X } from 'lucide-react';
 import { aiApi } from '../../api/aiApi';
 import { useAuth } from '../../context/AuthContext';
 import { formatCurrency } from '../../utils/format';
@@ -8,6 +8,9 @@ import { formatCurrency } from '../../utils/format';
 function FloatingSweetieChat() {
   const { isAuthenticated, user } = useAuth();
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sweetie_collapsed') === '1');
+  const [position, setPosition] = useState({ x: 0, y: 0 });
+  const dragRef = useRef({ dragging: false, moved: false, startX: 0, startY: 0, origX: 0, origY: 0 });
   const [sessionId, setSessionId] = useState(null);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
@@ -19,6 +22,55 @@ function FloatingSweetieChat() {
       suggestedProducts: [],
     },
   ]);
+
+  useEffect(() => {
+    localStorage.setItem('sweetie_collapsed', collapsed ? '1' : '0');
+  }, [collapsed]);
+
+  useEffect(() => {
+    const handlePointerMove = (e) => {
+      if (!dragRef.current.dragging) return;
+      const dx = e.clientX - dragRef.current.startX;
+      const dy = e.clientY - dragRef.current.startY;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+        dragRef.current.moved = true;
+      }
+      const nextX = Math.min(0, Math.max(-(window.innerWidth - 160), dragRef.current.origX + dx));
+      const nextY = Math.min(0, Math.max(-(window.innerHeight - 120), dragRef.current.origY + dy));
+      setPosition({ x: nextX, y: nextY });
+    };
+
+    const handlePointerUp = () => {
+      dragRef.current.dragging = false;
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+    };
+  }, []);
+
+  const startDrag = (e) => {
+    if (e.target.closest('button, a, input, textarea')) return;
+    dragRef.current = {
+      dragging: true,
+      moved: false,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: position.x,
+      origY: position.y,
+    };
+  };
+
+  const handleToggleAvatar = () => {
+    if (dragRef.current.moved) {
+      dragRef.current.moved = false;
+      return;
+    }
+    setOpen((prev) => !prev);
+  };
 
   const handleSend = async (e) => {
     e.preventDefault();
@@ -58,19 +110,38 @@ function FloatingSweetieChat() {
   };
 
   return (
-    <div className="sweetie-floating-widget">
+    <div
+      className="sweetie-floating-widget"
+      style={{ transform: `translate3d(${position.x}px, ${position.y}px, 0)` }}
+      onPointerDown={startDrag}
+    >
       {open && (
         <div className="sweetie-chat-drawer">
-          <div className="sweetie-drawer-header">
+          <div className="sweetie-drawer-header" style={{ cursor: 'grab' }}>
             <span>Trợ lý dinh dưỡng Sweetie</span>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              style={{ background: 'transparent', border: 'none', color: '#fff', display: 'flex' }}
-              aria-label="Đóng chat"
-            >
-              <X size={18} />
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  setCollapsed(true);
+                }}
+                style={{ background: 'transparent', border: 'none', color: '#fff', display: 'flex' }}
+                aria-label="Thu gọn Sweetie"
+                title="Thu gọn"
+              >
+                <Minus size={18} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                style={{ background: 'transparent', border: 'none', color: '#fff', display: 'flex' }}
+                aria-label="Đóng chat"
+                title="Đóng"
+              >
+                <X size={18} />
+              </button>
+            </div>
           </div>
 
           {!isAuthenticated ? (
@@ -150,22 +221,73 @@ function FloatingSweetieChat() {
         </div>
       )}
 
-      {!open && (
-        <button type="button" className="sweetie-chat-bubble" onClick={() => setOpen(true)}>
-          <MessageCircle size={14} />
-          <span>Chat với Sweetie</span>
-        </button>
+      {!open && collapsed && (
+        <div className="sweetie-collapsed-pill">
+          <button
+            type="button"
+            className="sweetie-collapsed-open-btn"
+            onClick={() => {
+              setCollapsed(false);
+              setOpen(true);
+            }}
+            aria-label="Mở chat với Sweetie"
+          >
+            <img src="/sweetie_wave.png" alt="Sweetie" className="sweetie-mini-avatar" />
+            <span>Sweetie</span>
+          </button>
+          <button
+            type="button"
+            className="sweetie-expand-btn"
+            onClick={() => setCollapsed(false)}
+            aria-label="Phóng to Sweetie"
+            title="Hiện lại bé Sweetie"
+          >
+            <Maximize2 size={14} />
+          </button>
+        </div>
       )}
 
-      <button
-        type="button"
-        className="sweetie-avatar-btn"
-        onClick={() => setOpen((prev) => !prev)}
-        aria-label="Mở chat với Sweetie"
-      >
-        <img src="/sweetie_wave.png" alt="Sweetie Mascot" />
-        <span className="sweetie-online-dot" />
-      </button>
+      {!open && !collapsed && (
+        <>
+          <div className="sweetie-bubble-row">
+            <button type="button" className="sweetie-chat-bubble" onClick={() => setOpen(true)}>
+              <MessageCircle size={14} />
+              <span>Chat với Sweetie</span>
+            </button>
+            <button
+              type="button"
+              className="sweetie-minimize-btn"
+              onClick={() => setCollapsed(true)}
+              aria-label="Thu gọn Sweetie"
+              title="Thu gọn để không che nội dung"
+            >
+              <Minus size={14} />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            className="sweetie-avatar-btn"
+            onClick={handleToggleAvatar}
+            aria-label="Mở chat với Sweetie"
+          >
+            <img src="/sweetie_wave.png" alt="Sweetie Mascot" />
+            <span className="sweetie-online-dot" />
+          </button>
+        </>
+      )}
+
+      {open && !collapsed && (
+        <button
+          type="button"
+          className="sweetie-avatar-btn"
+          onClick={handleToggleAvatar}
+          aria-label="Đóng chat với Sweetie"
+        >
+          <img src="/sweetie_wave.png" alt="Sweetie Mascot" />
+          <span className="sweetie-online-dot" />
+        </button>
+      )}
     </div>
   );
 }

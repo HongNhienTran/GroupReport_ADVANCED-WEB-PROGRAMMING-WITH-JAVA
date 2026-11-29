@@ -12,6 +12,9 @@ public class CartItemRequest {
 
     private Long variantId;
 
+    @Min(1)
+    private Long saleId;
+
     private Long productId;
 
     @Min(value = 1, message = "Quantity must be at least 1")
