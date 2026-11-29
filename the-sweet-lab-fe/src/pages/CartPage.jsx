@@ -169,7 +169,7 @@ function CartPage() {
                   if (!isAuthenticated) {
                     navigate('/login');
                   } else {
-                    alert('Chức năng Thanh toán & Đặt hàng sẽ được triển khai ở Đợt 2!');
+                    navigate('/checkout');
                   }
                 }}
               >

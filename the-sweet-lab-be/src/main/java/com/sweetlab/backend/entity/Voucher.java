@@ -1,6 +1,7 @@
 package com.sweetlab.backend.entity;
 
 import com.sweetlab.backend.enums.DiscountType;
+import com.sweetlab.backend.enums.VoucherStatus;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -50,4 +51,16 @@ public class Voucher {
 
     @Column(name = "used_count", nullable = false)
     private int usedCount;
+
+    @Builder.Default
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private boolean enabled = true;
+
+    public VoucherStatus statusAt(LocalDateTime now) {
+        if (!enabled) return VoucherStatus.DISABLED;
+        if (now.isBefore(startDate)) return VoucherStatus.UPCOMING;
+        if (!now.isBefore(endDate)) return VoucherStatus.EXPIRED;
+        if (usedCount >= usageLimit) return VoucherStatus.EXHAUSTED;
+        return VoucherStatus.ACTIVE;
+    }
 }

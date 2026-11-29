@@ -3,6 +3,7 @@ package com.sweetlab.backend.service.impl;
 import com.sweetlab.backend.dto.request.CartItemRequest;
 import com.sweetlab.backend.dto.request.UpdateCartItemRequest;
 import com.sweetlab.backend.dto.response.CartResponse;
+import com.sweetlab.backend.dto.response.FlashSaleQuote;
 import com.sweetlab.backend.entity.*;
 import com.sweetlab.backend.enums.BehaviorActionType;
 import com.sweetlab.backend.exception.BadRequestException;
@@ -10,9 +11,12 @@ import com.sweetlab.backend.exception.ResourceNotFoundException;
 import com.sweetlab.backend.mapper.CartMapper;
 import com.sweetlab.backend.repository.*;
 import com.sweetlab.backend.service.CartService;
+import com.sweetlab.backend.service.FlashSaleService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -24,17 +28,35 @@ public class CartServiceImpl implements CartService {
     private final ProductVariantRepository variantRepository;
     private final UserBehaviorLogRepository behaviorLogRepository;
     private final CartMapper cartMapper;
+    private final FlashSaleService flashSales;
+
+    private Map<Long, FlashSaleQuote> quotesFor(Cart cart) {
+        return flashSales.cartQuotes(cart.getItems().stream().map(i -> i.getProductVariant().getId()).toList());
+    }
+
+    private CartResponse priceCart(Cart cart) {
+        return cartMapper.toResponse(cart, quotesFor(cart));
+    }
+
+    private void validateIncrease(FlashSaleQuote quote, Long requestedSaleId, int quantity) {
+        if (requestedSaleId != null && (quote == null || !requestedSaleId.equals(quote.saleId())))
+            throw new BadRequestException("Ưu đãi cho biến thể này đã hết suất hoặc không còn hiệu lực. Vui lòng kiểm tra lại giá.");
+        if (quote != null && !quote.covers(quantity))
+            throw new BadRequestException("Flash Sale chỉ còn " + quote.remaining() + " suất cho biến thể này, tính cả số lượng trong giỏ.");
+    }
 
     @Override
     @Transactional
     public CartResponse getCart(Long accountId, String guestSessionId) {
         Cart cart = resolveOrCreateCart(accountId, guestSessionId);
-        return cartMapper.toResponse(cart);
+        return priceCart(cart);
     }
 
     @Override
     @Transactional
     public CartResponse addItem(Long accountId, CartItemRequest request) {
+        if (request.getSaleId() != null && request.getVariantId() == null)
+            throw new BadRequestException("Cần chọn đúng biến thể khi thêm sản phẩm Flash Sale");
         Cart cart = resolveOrCreateCart(accountId, request.getGuestSessionId());
         ProductVariant variant = resolveVariant(request);
 
@@ -47,10 +69,11 @@ public class CartServiceImpl implements CartService {
                 .findFirst()
                 .orElse(null);
 
-        int newQty = (existingItem != null ? existingItem.getQuantity() : 0) + request.getQuantity();
-        if (newQty > variant.getStockQuantity()) {
+        int previousQty = existingItem != null ? existingItem.getQuantity() : 0;
+        if ((long) previousQty + request.getQuantity() > variant.getStockQuantity()) {
             throw new BadRequestException("Requested quantity exceeds available stock (" + variant.getStockQuantity() + ")");
         }
+        int newQty = previousQty + request.getQuantity();
 
         if (existingItem != null) {
             existingItem.setQuantity(newQty);
@@ -64,6 +87,8 @@ public class CartServiceImpl implements CartService {
             cart.getItems().add(newItem);
         }
 
+        var quotes = quotesFor(cart);
+        validateIncrease(quotes.get(variant.getId()), request.getSaleId(), newQty);
         Cart saved = cartRepository.save(cart);
 
         behaviorLogRepository.save(UserBehaviorLog.builder()
@@ -74,7 +99,7 @@ public class CartServiceImpl implements CartService {
                 .weight(BehaviorActionType.ADD_TO_CART.getWeight())
                 .build());
 
-        return cartMapper.toResponse(saved);
+        return cartMapper.toResponse(saved, quotes);
     }
 
     @Override
@@ -87,6 +112,7 @@ public class CartServiceImpl implements CartService {
                 .findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("Item not found in cart"));
 
+        var quotes = quotesFor(cart);
         if (request.getQuantity() <= 0) {
             cart.getItems().remove(item);
         } else {
@@ -94,10 +120,12 @@ public class CartServiceImpl implements CartService {
             if (request.getQuantity() > stock) {
                 throw new BadRequestException("Requested quantity exceeds available stock (" + stock + ")");
             }
+            if (request.getQuantity() > item.getQuantity())
+                validateIncrease(quotes.get(variantId), null, request.getQuantity());
             item.setQuantity(request.getQuantity());
         }
 
-        return cartMapper.toResponse(cartRepository.save(cart));
+        return cartMapper.toResponse(cartRepository.save(cart), quotes);
     }
 
     @Override
@@ -105,7 +133,7 @@ public class CartServiceImpl implements CartService {
     public CartResponse removeItem(Long accountId, Long variantId, String guestSessionId) {
         Cart cart = resolveOrCreateCart(accountId, guestSessionId);
         cart.getItems().removeIf(i -> i.getProductVariant().getId().equals(variantId));
-        return cartMapper.toResponse(cartRepository.save(cart));
+        return priceCart(cartRepository.save(cart));
     }
 
     @Override
@@ -113,7 +141,7 @@ public class CartServiceImpl implements CartService {
     public CartResponse clearCart(Long accountId, String guestSessionId) {
         Cart cart = resolveOrCreateCart(accountId, guestSessionId);
         cart.getItems().clear();
-        return cartMapper.toResponse(cartRepository.save(cart));
+        return priceCart(cartRepository.save(cart));
     }
 
     @Override
@@ -121,7 +149,7 @@ public class CartServiceImpl implements CartService {
     public CartResponse mergeGuestCart(Long accountId, String guestSessionId) {
         Cart userCart = resolveOrCreateCart(accountId, null);
         if (guestSessionId == null || guestSessionId.isBlank()) {
-            return cartMapper.toResponse(userCart);
+            return priceCart(userCart);
         }
 
         cartRepository.findByGuestSessionId(guestSessionId.trim()).ifPresent(guestCart -> {
@@ -151,7 +179,7 @@ public class CartServiceImpl implements CartService {
             cartRepository.delete(guestCart);
         });
 
-        return cartMapper.toResponse(cartRepository.save(userCart));
+        return priceCart(cartRepository.save(userCart));
     }
 
     private Cart resolveOrCreateCart(Long accountId, String guestSessionId) {
