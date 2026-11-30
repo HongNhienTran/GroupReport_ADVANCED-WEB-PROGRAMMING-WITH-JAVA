@@ -13,10 +13,13 @@ import {
   XCircle,
 } from 'lucide-react';
 import { orderApi } from '../api/orderApi';
+import Pagination from '../components/products/Pagination';
 import OrderReviewAction from '../components/review/OrderReviewAction';
 import { useAuth } from '../context/AuthContext';
 import MainLayout from '../layouts/MainLayout';
 import { formatCurrency, getCategoryImage } from '../utils/format';
+
+const ORDERS_PER_PAGE = 5;
 
 const ORDER_TABS = [
   { key: 'ALL', label: 'Tất cả' },
@@ -96,6 +99,7 @@ function OrdersPage() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('ALL');
+  const [currentPage, setCurrentPage] = useState(0);
   const [error, setError] = useState('');
   const [bannerMsg, setBannerMsg] = useState(() =>
     location.state?.justCreatedOrderCode
@@ -152,6 +156,14 @@ function OrdersPage() {
     if (activeTab === 'ALL') return orders;
     return orders.filter((o) => o.status === activeTab);
   }, [orders, activeTab]);
+
+  const totalPages = Math.ceil(filteredOrders.length / ORDERS_PER_PAGE);
+  const safePage = totalPages > 0 ? Math.min(currentPage, totalPages - 1) : 0;
+
+  const paginatedOrders = useMemo(() => {
+    const start = safePage * ORDERS_PER_PAGE;
+    return filteredOrders.slice(start, start + ORDERS_PER_PAGE);
+  }, [filteredOrders, safePage]);
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
@@ -272,7 +284,10 @@ function OrdersPage() {
               <button
                 key={tab.key}
                 type="button"
-                onClick={() => setActiveTab(tab.key)}
+                onClick={() => {
+                  setActiveTab(tab.key);
+                  setCurrentPage(0);
+                }}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -334,8 +349,9 @@ function OrdersPage() {
             </Link>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            {filteredOrders.map((order) => {
+          <>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              {paginatedOrders.map((order) => {
               const statusMeta = ORDER_STATUS_META[order.status] || {
                 label: order.status,
                 bg: '#f1f5f9',
@@ -710,7 +726,33 @@ function OrdersPage() {
                 </article>
               );
             })}
-          </div>
+            </div>
+
+            {totalPages > 1 && (
+              <div style={{ marginTop: '24px' }}>
+                <div
+                  style={{
+                    textAlign: 'center',
+                    fontSize: '13px',
+                    color: 'var(--slate)',
+                    marginBottom: '6px',
+                  }}
+                >
+                  Hiển thị {safePage * ORDERS_PER_PAGE + 1}–
+                  {Math.min((safePage + 1) * ORDERS_PER_PAGE, filteredOrders.length)} trong tổng số{' '}
+                  {filteredOrders.length} đơn hàng
+                </div>
+                <Pagination
+                  currentPage={safePage}
+                  totalPages={totalPages}
+                  onPageChange={(p) => {
+                    setCurrentPage(p);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                />
+              </div>
+            )}
+          </>
         )}
 
         {/* Modal xác nhận Hủy đơn */}
