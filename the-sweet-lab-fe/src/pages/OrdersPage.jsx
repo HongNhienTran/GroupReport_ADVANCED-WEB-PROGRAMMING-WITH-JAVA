@@ -14,6 +14,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { orderApi } from '../api/orderApi';
+import { subscribeCustomerOrderEvents } from '../api/realtimeApi';
 import Pagination from '../components/products/Pagination';
 import OrderReviewAction from '../components/review/OrderReviewAction';
 import { useAuth } from '../context/AuthContext';

@@ -1,4 +1,5 @@
-import { ArrowRight, Award, RefreshCw, ShieldCheck, Truck } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Award, RefreshCw, ShieldCheck, Truck } from 'lucide-react';
 
 function Footer() {
   return (
@@ -50,28 +51,28 @@ function Footer() {
             <div className="footer-col">
               <h5>VỀ CHÚNG TÔI</h5>
               <ul>
-                <li><a href="#about-sweet-lab">Câu chuyện thương hiệu</a></li>
-                <li><a href="#recommendations">Tất cả sản phẩm</a></li>
-                <li><a href="#recommendations">Danh mục dinh dưỡng</a></li>
-                <li><a href="#brands">Chứng nhận hữu cơ</a></li>
+                <li><Link to="/about">Liên hệ nhà sáng lập</Link></li>
+                <li><Link to="/products">Tất cả sản phẩm</Link></li>
+                <li><Link to="/ai-tools">Công cụ AI dinh dưỡng</Link></li>
+                <li><Link to="/#brands">Nhãn hàng đối tác</Link></li>
               </ul>
             </div>
             <div className="footer-col">
               <h5>CHÍNH SÁCH</h5>
               <ul>
-                <li><a href="#about-sweet-lab">Chính sách đổi trả 7 ngày</a></li>
-                <li><a href="#about-sweet-lab">Chính sách bảo mật</a></li>
-                <li><a href="#about-sweet-lab">Điều khoản dịch vụ</a></li>
-                <li><a href="#about-sweet-lab">Cam kết chất lượng</a></li>
+                <li><Link to="/about">Chính sách đổi trả 7 ngày</Link></li>
+                <li><Link to="/about">Chính sách bảo mật</Link></li>
+                <li><Link to="/about">Điều khoản dịch vụ</Link></li>
+                <li><Link to="/products">Cam kết chất lượng</Link></li>
               </ul>
             </div>
             <div className="footer-col">
               <h5>HỖ TRỢ MUA HÀNG</h5>
               <ul>
-                <li><a href="#about-sweet-lab">Phương thức vận chuyển</a></li>
-                <li><a href="#about-sweet-lab">Hình thức thanh toán</a></li>
-                <li><a href="#about-sweet-lab">Tài khoản &amp; Đơn hàng</a></li>
-                <li><a href="#about-sweet-lab">Hỏi đáp dinh dưỡng</a></li>
+                <li><Link to="/cart">Giỏ hàng của bạn</Link></li>
+                <li><Link to="/orders">Theo dõi đơn hàng</Link></li>
+                <li><Link to="/profile">Tài khoản &amp; Hồ sơ</Link></li>
+                <li><Link to="/ai-tools">Tư vấn dinh dưỡng AI</Link></li>
               </ul>
             </div>
             <div className="footer-col">

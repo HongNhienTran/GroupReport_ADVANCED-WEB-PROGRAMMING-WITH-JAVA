@@ -26,6 +26,7 @@ import com.sweetlab.backend.repository.UserRepository;
 import com.sweetlab.backend.security.CustomUserDetails;
 import com.sweetlab.backend.security.JwtService;
 import com.sweetlab.backend.service.AuthService;
+import com.sweetlab.backend.service.EmailService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -49,6 +50,7 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
+    private final EmailService emailService;
     private final AuthMapper authMapper;
 
     @Override
@@ -168,6 +170,9 @@ public class AuthServiceImpl implements AuthService {
                 .isUsed(false)
                 .build();
         authTokenRepository.save(resetToken);
+        if (emailService != null) {
+            emailService.sendPasswordResetEmail(email, resetToken.getTokenValue());
+        }
     }
 
     @Override

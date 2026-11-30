@@ -36,6 +36,18 @@ spring:
       embedding:
         enabled: false
 
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
 springdoc:
   api-docs:
     path: /v3/api-docs
@@ -44,6 +56,7 @@ springdoc:
     operations-sorter: method
 
 app:
+  frontend-url: ${FRONTEND_URL:http://localhost:5173}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
   jwt:
@@ -55,7 +68,7 @@ app:
     base-url: ${AI_BASE_URL:https://api.groq.com/openai}
     vision-model: ${AI_VISION_MODEL:meta-llama/llama-4-scout-17b-16e-instruct}
     gemini-api-key: ${GEMINI_API_KEY:}
-    gemini-model: ${GEMINI_MODEL:gemini-2.0-flash}
+    gemini-model: ${GEMINI_MODEL:gemini-3-flash-preview}
 
 cloudinary:
   cloud-name: ${CLOUDINARY_CLOUD_NAME:}

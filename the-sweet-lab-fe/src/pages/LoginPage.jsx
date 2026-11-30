@@ -81,6 +81,12 @@ function LoginPage() {
             </div>
           </div>
 
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '-6px' }}>
+            <Link to="/forgot-password" style={{ fontSize: '13px', fontWeight: 600, color: 'var(--emerald)' }}>
+              Quên mật khẩu?
+            </Link>
+          </div>
+
           <button type="submit" className="auth-submit-btn" disabled={submitting}>
             {submitting ? 'Đang đăng nhập...' : 'Đăng Nhập'}
           </button>
