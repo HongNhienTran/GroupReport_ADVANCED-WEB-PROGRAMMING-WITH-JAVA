@@ -5,7 +5,7 @@ export const adminApi = {
   getCategories: () => axiosClient.get('/categories'),
   getBrands: () => axiosClient.get('/brands'),
   getNutritionTags: () => axiosClient.get('/nutrition-tags'),
-  getProducts: (params) => axiosClient.get('/products', { params }),
+  getProducts: (params) => axiosClient.get('/admin/products', { params }),
   getProductById: (id) => axiosClient.get(`/products/${id}`),
 
   // Admin Categories
@@ -21,6 +21,8 @@ export const adminApi = {
   // Admin Products
   createProduct: (payload) => axiosClient.post('/admin/products', payload),
   updateProduct: (id, payload) => axiosClient.put(`/admin/products/${id}`, payload),
+  updateProductStatus: (id, status) =>
+    axiosClient.patch(`/admin/products/${id}/status`, { status }),
   deleteProduct: (id) => axiosClient.delete(`/admin/products/${id}`),
 
   // Admin Users [Bảo]
