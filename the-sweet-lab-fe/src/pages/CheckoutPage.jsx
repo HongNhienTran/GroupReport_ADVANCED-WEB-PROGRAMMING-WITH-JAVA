@@ -358,9 +358,31 @@ function CheckoutPage() {
         // Ignore storage errors
       }
       await refreshCart();
+
+      const createdOrder = res?.data;
+      if (paymentMethod === 'BANKING' && createdOrder?.id) {
+        try {
+          const payosRes = await orderApi.createPayOsLink(createdOrder.id);
+          if (payosRes?.data?.checkoutUrl) {
+            window.location.href = payosRes.data.checkoutUrl;
+            return;
+          }
+        } catch (payosErr) {
+          navigate('/orders', {
+            state: {
+              justCreatedOrderCode: createdOrder.orderCode,
+              payosWarning:
+                payosErr?.response?.data?.message ||
+                'Chưa thể mở cổng thanh toán PayOS lúc này. Bạn có thể bấm "Thanh toán PayOS" ngay trong danh sách đơn hàng.',
+            },
+          });
+          return;
+        }
+      }
+
       navigate('/orders', {
         state: {
-          justCreatedOrderCode: res?.data?.orderCode,
+          justCreatedOrderCode: createdOrder?.orderCode,
         },
       });
     } catch (err) {
@@ -808,9 +830,9 @@ function CheckoutPage() {
                       lineHeight: 1.6,
                     }}
                   >
-                    <strong>Thông tin chuyển khoản The Sweet Lab:</strong>
-                    <div>• Ngân hàng: Vietcombank — STK: <strong>1029384756</strong> — Chủ TK: <strong>THE SWEET LAB</strong></div>
-                    <div>• Nội dung chuyển khoản: <strong>Mã đơn hàng + Số điện thoại</strong> (hiển thị ngay sau khi đặt hàng).</div>
+                    <strong>Thanh toán trực tuyến qua cổng VietQR PayOS:</strong>
+                    <div>• Sau khi bấm <strong>Xác Nhận Đặt Hàng</strong>, hệ thống sẽ tự động chuyển bạn đến trang quét mã VietQR của <strong>PayOS</strong>.</div>
+                    <div>• Hỗ trợ tất cả ứng dụng ngân hàng tại Việt Nam và <strong>tự động xác nhận thanh toán</strong> ngay sau khi chuyển khoản thành công.</div>
                   </div>
                 )}
               </section>
