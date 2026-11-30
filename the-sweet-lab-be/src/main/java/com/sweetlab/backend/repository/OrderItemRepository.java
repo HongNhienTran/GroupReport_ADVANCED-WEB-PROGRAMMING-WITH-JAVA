@@ -92,6 +92,27 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Long> {
 
     /**
      * [PHÂN CÔNG: BẢO - Nhánh feat/bao-admin-report-users]
+     * Doanh thu và số lượng bán gom nhóm theo Nhãn hàng (Brand).
+     */
+    @Query("""
+        SELECT b.id,
+               COALESCE(SUM(i.quantity), 0),
+               COALESCE(SUM(i.unitPrice * i.quantity), 0)
+        FROM OrderItem i
+        JOIN i.order o
+        JOIN i.productVariant.product.brand b
+        WHERE o.status != com.sweetlab.backend.enums.OrderStatus.CANCELLED
+          AND (:startDate IS NULL OR o.createdAt >= :startDate)
+          AND (:endDate IS NULL OR o.createdAt <= :endDate)
+        GROUP BY b.id
+    """)
+    List<Object[]> findSalesByBrand(
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate
+    );
+
+    /**
+     * [PHÂN CÔNG: BẢO - Nhánh feat/bao-admin-report-users]
      * Thống kê bán hàng của từng sản phẩm trong khoảng thời gian.
      */
     @Query("""

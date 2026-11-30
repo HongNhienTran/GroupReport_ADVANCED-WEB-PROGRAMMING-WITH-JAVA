@@ -11,7 +11,7 @@ import java.math.BigDecimal;
  * DTO phản hồi hiệu suất và bảng xếp hạng chi tiết sản phẩm.
  */
 @Getter
-@Builder
+@Builder(toBuilder = true)
 @NoArgsConstructor
 @AllArgsConstructor
 public class ProductPerformanceResponse {

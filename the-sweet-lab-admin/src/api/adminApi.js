@@ -17,6 +17,8 @@ export const adminApi = {
   createBrand: (payload) => axiosClient.post('/admin/brands', payload),
   updateBrand: (id, payload) => axiosClient.put(`/admin/brands/${id}`, payload),
   deleteBrand: (id) => axiosClient.delete(`/admin/brands/${id}`),
+  getBrandPerformance: (params) => axiosClient.get('/admin/brands/performance', { params }),
+  getBrandDetailAnalytics: (id, params) => axiosClient.get(`/admin/brands/${id}/analytics`, { params }),
 
   // Admin Products
   createProduct: (payload) => axiosClient.post('/admin/products', payload),
