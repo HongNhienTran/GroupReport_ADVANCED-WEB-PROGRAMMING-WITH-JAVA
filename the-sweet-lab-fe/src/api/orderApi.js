@@ -10,7 +10,8 @@ export const orderApi = {
    *   shippingAddress?: string,
    *   paymentMethod: 'COD' | 'BANKING',
    *   voucherCode?: string,
-   *   note?: string
+   *   note?: string,
+   *   selectedVariantIds?: number[]
    * }} payload
    */
   checkout: (payload) => axiosClient.post('/orders/checkout', payload),

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   Banknote,
@@ -22,6 +22,7 @@ import { formatCurrency, getCategoryImage } from '../utils/format';
 
 const SHIPPING_FEE_HCM = 25000;
 const SHIPPING_FEE_DEFAULT = 30000;
+const CHECKOUT_SELECTED_STORAGE_KEY = 'checkoutSelectedVariantIds';
 
 const ADDRESS_TYPE_LABELS = {
   HOME: 'Nhà riêng',
@@ -73,6 +74,7 @@ function computeVoucherPreviewDiscount(voucherData, subtotal) {
 function CheckoutPage() {
   const { isAuthenticated } = useAuth();
   const { cart, refreshCart } = useCart();
+  const location = useLocation();
   const navigate = useNavigate();
 
   const [loadingProfile, setLoadingProfile] = useState(true);
@@ -103,8 +105,40 @@ function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const items = cart?.items || [];
-  const subtotal = Number(cart?.subtotal || 0);
+  const selectedVariantIdsFromCart = useMemo(() => {
+    if (Array.isArray(location.state?.selectedVariantIds) && location.state.selectedVariantIds.length > 0) {
+      return location.state.selectedVariantIds;
+    }
+    try {
+      const saved = sessionStorage.getItem(CHECKOUT_SELECTED_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch {
+      // Ignore malformed storage
+    }
+    return null;
+  }, [location.state]);
+
+  const items = useMemo(() => {
+    const allItems = cart?.items || [];
+    if (!selectedVariantIdsFromCart) return allItems;
+    const matched = allItems.filter((item) => selectedVariantIdsFromCart.includes(item.variantId));
+    return matched.length > 0 ? matched : allItems;
+  }, [cart, selectedVariantIdsFromCart]);
+
+  const totalQuantity = useMemo(
+    () => items.reduce((sum, item) => sum + Number(item.quantity || 0), 0),
+    [items]
+  );
+
+  const subtotal = useMemo(
+    () => items.reduce((sum, item) => sum + Number(item.lineTotal || 0), 0),
+    [items]
+  );
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -266,6 +300,7 @@ function CheckoutPage() {
     let payload = {
       paymentMethod,
       note: note.trim() || undefined,
+      selectedVariantIds: items.map((item) => item.variantId),
     };
 
     const finalVoucher = (appliedVoucherCode || voucherInput).trim();
@@ -317,6 +352,11 @@ function CheckoutPage() {
     setSubmitting(true);
     try {
       const res = await orderApi.checkout(payload);
+      try {
+        sessionStorage.removeItem(CHECKOUT_SELECTED_STORAGE_KEY);
+      } catch {
+        // Ignore storage errors
+      }
       await refreshCart();
       navigate('/orders', {
         state: {
@@ -822,7 +862,7 @@ function CheckoutPage() {
               }}
             >
               <h2 style={{ margin: '0 0 16px', fontSize: '18px', fontWeight: 800 }}>
-                Đơn Hàng ({cart?.totalQuantity || 0} sản phẩm)
+                Đơn Hàng ({totalQuantity} sản phẩm)
               </h2>
 
               <div
