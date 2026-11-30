@@ -80,6 +80,10 @@ public class PaymentServiceImpl implements PaymentService {
             throw new BadRequestException("Giao dịch đã hoàn tiền không thể chuyển sang trạng thái khác");
         }
 
+        if (order != null && order.getStatus() == OrderStatus.DELIVERED && currentStatus == PaymentStatus.SUCCESS) {
+            throw new BadRequestException("Đơn hàng đã giao và thanh toán thành công, không thể chỉnh sửa giao dịch");
+        }
+
         if (newStatus == PaymentStatus.SUCCESS && order != null && order.getStatus() == OrderStatus.CANCELLED) {
             throw new BadRequestException("Không thể xác nhận thanh toán cho đơn hàng đã hủy");
         }

@@ -136,20 +136,6 @@ function AiToolsPage() {
     <MainLayout>
       <section className="ai-tools-page">
         <div className="container">
-          <div className="ai-hero-banner">
-            <div>
-              <div className="ai-hero-badge">
-                <Sparkles size={14} />
-                Cẩm nang AI Trải nghiệm • The Sweet Lab
-              </div>
-              <h1>Trợ lý AI Dinh dưỡng &amp; Khám nhanh</h1>
-              <p>
-                Tính nhanh chỉ số BMI, TDEE, hoặc tải ảnh cơ thể / bữa ăn để AI tư vấn chế độ ăn
-                uống lành mạnh và đề xuất các dòng bánh kẹo organic phù hợp nhất cho bạn.
-              </p>
-            </div>
-          </div>
-
           <div className="ai-mode-tabs" role="tablist" aria-label="Chọn công cụ AI">
             {MODES.map((item) => {
               const Icon = item.icon;

@@ -13,6 +13,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { orderApi } from '../api/orderApi';
+import { subscribeCustomerOrderEvents } from '../api/realtimeApi';
 import OrderReviewAction from '../components/review/OrderReviewAction';
 import { useAuth } from '../context/AuthContext';
 import MainLayout from '../layouts/MainLayout';
@@ -138,6 +139,23 @@ function OrdersPage() {
     return () => {
       active = false;
     };
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    return subscribeCustomerOrderEvents((eventName, incomingOrder) => {
+      if (!incomingOrder?.id) return;
+      setOrders((prev) => {
+        const exists = prev.some((o) => o.id === incomingOrder.id);
+        if (exists) {
+          return prev.map((o) => (o.id === incomingOrder.id ? incomingOrder : o));
+        }
+        if (eventName === 'ORDER_CREATED') {
+          return [incomingOrder, ...prev];
+        }
+        return prev;
+      });
+    });
   }, [isAuthenticated]);
 
   const countsByStatus = useMemo(() => {
