@@ -1,5 +1,7 @@
 package com.sweetlab.backend.service;
 
+import com.sweetlab.backend.dto.request.PayOsWebhookRequest;
+import com.sweetlab.backend.dto.response.PayOsPaymentLinkResponse;
 import com.sweetlab.backend.dto.response.PaymentResponse;
 import com.sweetlab.backend.entity.Order;
 import com.sweetlab.backend.entity.Payment;
@@ -10,7 +12,7 @@ import java.math.BigDecimal;
 
 /**
  * [PHÂN CÔNG: QUANG - Nhánh feat/quang-order-payment-shipment]
- * Nhiệm vụ: Định nghĩa nghiệp vụ Thanh toán (COD / BANKING) & cập nhật PaymentStatus.
+ * Nhiệm vụ: Định nghĩa nghiệp vụ Thanh toán (COD / BANKING / PayOS) & cập nhật PaymentStatus.
  */
 public interface PaymentService {
 
@@ -23,4 +25,10 @@ public interface PaymentService {
     void syncPaymentOnOrderDelivered(Order order);
 
     void syncPaymentOnOrderCancelledOrReturned(Order order, boolean isCancelled);
+
+    PayOsPaymentLinkResponse createPayOsPaymentLink(Long accountId, Long orderId);
+
+    PaymentResponse verifyPayOsPayment(Long accountId, Long payosOrderCode);
+
+    void handlePayOsWebhook(PayOsWebhookRequest webhook);
 }

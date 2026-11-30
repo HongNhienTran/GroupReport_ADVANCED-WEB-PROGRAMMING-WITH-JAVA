@@ -1,5 +1,6 @@
 package com.sweetlab.backend.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.sweetlab.backend.enums.PaymentMethod;
 import com.sweetlab.backend.enums.PaymentStatus;
 import lombok.AllArgsConstructor;
@@ -14,6 +15,7 @@ import java.time.LocalDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class PaymentResponse {
 
     private Long id;
@@ -22,4 +24,6 @@ public class PaymentResponse {
     private PaymentStatus status;
     private BigDecimal amount;
     private LocalDateTime paidAt;
+    private String checkoutUrl;
+    private String qrCode;
 }
