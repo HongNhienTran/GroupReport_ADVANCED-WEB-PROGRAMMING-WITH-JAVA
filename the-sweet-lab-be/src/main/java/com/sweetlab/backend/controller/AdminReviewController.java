@@ -33,10 +33,16 @@ public class AdminReviewController {
             @RequestParam(defaultValue = "") @Size(max = 255) String keyword,
             @RequestParam(required = false) @Min(1) @Max(5) Integer rating,
             @RequestParam(required = false) ReviewStatus status,
+            @RequestParam(required = false) @Positive Long productId,
             @RequestParam(defaultValue = "newest") String sort,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return ApiResponse.ok(reviews.searchAdmin(keyword, rating, status, sort, page, size), "Danh sách đánh giá");
+        return ApiResponse.ok(reviews.searchAdmin(keyword, rating, status, sort, page, size, productId), "Danh sách đánh giá");
+    }
+
+    @GetMapping("/analytics")
+    public ApiResponse<java.util.Map<String, Object>> analytics() {
+        return ApiResponse.ok(reviews.analytics(), "Phân tích đánh giá");
     }
 
     @GetMapping("/statistics")

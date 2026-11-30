@@ -16,6 +16,8 @@ public interface ReviewService {
     List<ReviewPurchaseResponse> getPurchases(Long accountId, Long productId);
     ReviewResponse create(Long accountId, Long productId, ReviewRequest request);
     PageResponse<AdminReviewResponse> searchAdmin(String keyword, Integer rating, ReviewStatus status, String sort, int page, int size);
+    PageResponse<AdminReviewResponse> searchAdmin(String keyword, Integer rating, ReviewStatus status, String sort, int page, int size, Long productId);
+    java.util.Map<String, Object> analytics();
     ReviewStatisticsResponse statistics();
     AdminReviewResponse getAdminDetail(ReviewId id);
     AdminReviewResponse setStatus(ReviewId id, ReviewStatus status);

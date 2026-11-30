@@ -122,6 +122,14 @@ public class VoucherServiceImpl implements VoucherService {
         voucherRepository.lockById(id).orElseThrow(this::notFound).setEnabled(false);
     }
 
+    @Override
+    @Transactional
+    public VoucherResponse setEnabled(Long id, boolean enabled) {
+        Voucher v = voucherRepository.lockById(id).orElseThrow(this::notFound);
+        v.setEnabled(enabled);
+        return VoucherResponse.from(voucherRepository.saveAndFlush(v), LocalDateTime.now());
+    }
+
     private VoucherResponse save(Voucher v, VoucherRequest r) {
         if (!r.endDate().isAfter(r.startDate())) throw new BadRequestException("Ngày kết thúc phải sau ngày bắt đầu");
         int usageLimit = r.usageLimit().intValueExact();
@@ -130,7 +138,7 @@ public class VoucherServiceImpl implements VoucherService {
             throw new BadRequestException("Mức giảm phần trăm phải nằm trong khoảng (0, 100]");
         }
         if (r.discountType() == DiscountType.FIXED_AMOUNT && r.maxDiscountAmount() != null) {
-            throw new BadRequestException("Trần giảm chỉ áp dụng cho voucher phần trăm");
+            throw new BadRequestException("Giảm tối đa chỉ áp dụng cho voucher phần trăm");
         }
         v.setCode(normalize(r.code()));
         v.setTitle(r.title().strip());

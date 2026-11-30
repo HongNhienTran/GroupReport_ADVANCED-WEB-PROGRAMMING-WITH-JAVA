@@ -16,6 +16,13 @@ function AppRouter() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="/flash-sales/new" element={<ProtectedRoute><FlashSalesManagePage /></ProtectedRoute>} />
+        <Route path="/flash-sales/:id" element={<ProtectedRoute><FlashSalesManagePage /></ProtectedRoute>} />
+        <Route path="/flash-sales/:id/edit" element={<ProtectedRoute><FlashSalesManagePage /></ProtectedRoute>} />
+        <Route path="/vouchers/new" element={<ProtectedRoute><VouchersManagePage /></ProtectedRoute>} />
+        <Route path="/vouchers/:id" element={<ProtectedRoute><VouchersManagePage /></ProtectedRoute>} />
+        <Route path="/vouchers/:id/edit" element={<ProtectedRoute><VouchersManagePage /></ProtectedRoute>} />
+
         <Route path="/login" element={<AdminLoginPage />} />
 
         <Route

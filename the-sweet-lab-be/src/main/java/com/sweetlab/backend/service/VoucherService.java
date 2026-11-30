@@ -20,5 +20,7 @@ public interface VoucherService {
     VoucherResponse get(Long id);
     VoucherResponse create(VoucherRequest request);
     VoucherResponse update(Long id, VoucherRequest request);
+    VoucherResponse setEnabled(Long id, boolean enabled);
+
     void disable(Long id);
 }

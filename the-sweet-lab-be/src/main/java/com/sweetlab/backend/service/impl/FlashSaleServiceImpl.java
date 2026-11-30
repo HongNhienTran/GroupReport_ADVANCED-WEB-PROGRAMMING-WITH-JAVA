@@ -92,9 +92,6 @@ public class FlashSaleServiceImpl implements FlashSaleService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public FlashSaleResponse update(Long id, FlashSaleRequest request) {
         FlashSale sale = sales.lockSale(id).orElseThrow(this::missing);
-        FlashSaleStatus current = status(sale, LocalDateTime.now());
-        if (current == FlashSaleStatus.ENDED)
-            throw new BadRequestException("Không thể chỉnh sửa chương trình đã kết thúc");
         return save(sale, request);
     }
 
