@@ -22,12 +22,16 @@ import java.util.Map;
 public class ReportOverviewResponse {
 
     private BigDecimal totalRevenue;
+    private BigDecimal averageOrderValue;
+    private Double revenueGrowthPercent;
     private long totalOrders;
     private long totalUsers;
     private long totalProducts;
     private Map<OrderStatus, Long> ordersByStatus;
     private List<DailyRevenuePoint> revenueTrend;
     private List<TopSellingProductResponse> topSellingProducts;
+    private List<TopSellingProductResponse> topRevenueProducts;
+    private List<CategoryRevenueResponse> revenueByCategory;
 
     @Getter
     @Builder

@@ -1,9 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  ArrowDownRight,
+  ArrowRight,
+  ArrowUpRight,
   BarChart3,
   CircleDollarSign,
+  Flame,
+  Layers,
   Package,
+  PieChart,
+  Receipt,
   RefreshCw,
   ShoppingBag,
   TrendingUp,
@@ -20,6 +27,8 @@ const ORDER_STATUS_CONFIG = [
   { key: 'CANCELLED', label: 'Đã hủy', color: '#ef4444', bg: '#fef2f2' },
   { key: 'RETURNED', label: 'Hoàn trả', color: '#64748b', bg: '#f1f5f9' },
 ];
+
+const CATEGORY_COLORS = ['#00875a', '#2563eb', '#8b5cf6', '#d97706', '#ec4899', '#06b6d4', '#64748b'];
 
 function formatCurrency(amount) {
   if (amount == null) return '0đ';
@@ -54,18 +63,23 @@ function toIsoLocalDateTime(daysAgo) {
 
 /**
  * [PHÂN CÔNG: BẢO - Nhánh feat/bao-admin-report-users]
- * Nhiệm vụ: Nâng cấp DashboardPage với số liệu thật, biểu đồ doanh thu, trạng thái đơn hàng và top sản phẩm bán chạy.
+ * Nhiệm vụ: Nâng cấp DashboardPage với AOV, Badge % tăng trưởng, Phân bổ doanh thu theo danh mục và Tabs Top sản phẩm.
  */
 function DashboardPage() {
   const [range, setRange] = useState('30');
+  const [topTab, setTopTab] = useState('revenue'); // 'revenue' | 'sold'
   const [report, setReport] = useState({
     totalRevenue: 0,
+    averageOrderValue: 0,
+    revenueGrowthPercent: null,
     totalOrders: 0,
     totalUsers: 0,
     totalProducts: 0,
     ordersByStatus: {},
     revenueTrend: [],
     topSellingProducts: [],
+    topRevenueProducts: [],
+    revenueByCategory: [],
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -82,12 +96,16 @@ function DashboardPage() {
       const data = res.data || {};
       setReport({
         totalRevenue: data.totalRevenue ?? 0,
+        averageOrderValue: data.averageOrderValue ?? 0,
+        revenueGrowthPercent: data.revenueGrowthPercent ?? null,
         totalOrders: data.totalOrders ?? 0,
         totalUsers: data.totalUsers ?? 0,
         totalProducts: data.totalProducts ?? 0,
         ordersByStatus: data.ordersByStatus || {},
         revenueTrend: data.revenueTrend || [],
         topSellingProducts: data.topSellingProducts || [],
+        topRevenueProducts: data.topRevenueProducts || [],
+        revenueByCategory: data.revenueByCategory || [],
       });
     } catch (err) {
       setError(err.response?.data?.message || 'Không thể tải dữ liệu báo cáo tổng quan');
@@ -111,6 +129,8 @@ function DashboardPage() {
       0
     );
   }, [report.ordersByStatus]);
+
+  const activeTopProducts = topTab === 'revenue' ? report.topRevenueProducts : report.topSellingProducts;
 
   return (
     <AdminLayout title="Tổng quan hệ thống">
@@ -158,44 +178,111 @@ function DashboardPage() {
         </div>
       </div>
 
-      {/* KPI Stat Cards */}
-      <div className="stats-grid">
+      {/* KPI Stat Cards (5 Cards) */}
+      <div
+        className="stats-grid"
+        style={{
+          gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+          marginBottom: '24px',
+        }}
+      >
+        {/* Card 1: Tổng doanh thu + % Tăng trưởng */}
         <div className="stat-card">
           <div>
             <div className="stat-label">Tổng doanh thu</div>
-            <div className="stat-value" style={{ fontSize: '24px', color: 'var(--emerald)' }}>
+            <div className="stat-value" style={{ fontSize: '22px', color: 'var(--emerald)' }}>
               {loading ? '...' : formatCurrency(report.totalRevenue)}
             </div>
+            {report.revenueGrowthPercent != null && (
+              <div
+                style={{
+                  marginTop: '6px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  fontSize: '11.5px',
+                  fontWeight: 700,
+                  padding: '2px 8px',
+                  borderRadius: '999px',
+                  background: report.revenueGrowthPercent >= 0 ? 'var(--mint-bg)' : '#fef2f2',
+                  color: report.revenueGrowthPercent >= 0 ? 'var(--emerald)' : '#dc2626',
+                }}
+              >
+                {report.revenueGrowthPercent >= 0 ? (
+                  <ArrowUpRight size={13} />
+                ) : (
+                  <ArrowDownRight size={13} />
+                )}
+                <span>
+                  {report.revenueGrowthPercent > 0 ? '+' : ''}
+                  {report.revenueGrowthPercent}% so với kỳ trước
+                </span>
+              </div>
+            )}
           </div>
           <div className="stat-icon">
             <CircleDollarSign size={22} />
           </div>
         </div>
 
+        {/* Card 2: Giá trị đơn hàng trung bình (AOV) */}
+        <div className="stat-card">
+          <div>
+            <div className="stat-label">Giá trị đơn TB (AOV)</div>
+            <div className="stat-value" style={{ fontSize: '22px', color: '#0284c7' }}>
+              {loading ? '...' : formatCurrency(report.averageOrderValue)}
+            </div>
+            <div style={{ marginTop: '6px', fontSize: '11.5px', color: 'var(--slate)' }}>
+              Trung bình mỗi đơn hoàn tất
+            </div>
+          </div>
+          <div className="stat-icon" style={{ background: '#f0f9ff', color: '#0284c7' }}>
+            <Receipt size={22} />
+          </div>
+        </div>
+
+        {/* Card 3: Tổng đơn hàng */}
         <div className="stat-card">
           <div>
             <div className="stat-label">Tổng đơn hàng</div>
-            <div className="stat-value">{loading ? '...' : report.totalOrders}</div>
+            <div className="stat-value" style={{ fontSize: '22px' }}>
+              {loading ? '...' : report.totalOrders}
+            </div>
+            <div style={{ marginTop: '6px', fontSize: '11.5px', color: 'var(--slate)' }}>
+              Trên toàn hệ thống
+            </div>
           </div>
           <div className="stat-icon" style={{ background: '#eff6ff', color: '#2563eb' }}>
             <ShoppingBag size={22} />
           </div>
         </div>
 
+        {/* Card 4: Người dùng */}
         <div className="stat-card">
           <div>
             <div className="stat-label">Tài khoản người dùng</div>
-            <div className="stat-value">{loading ? '...' : report.totalUsers}</div>
+            <div className="stat-value" style={{ fontSize: '22px' }}>
+              {loading ? '...' : report.totalUsers}
+            </div>
+            <div style={{ marginTop: '6px', fontSize: '11.5px', color: 'var(--slate)' }}>
+              Khách hàng & quản trị viên
+            </div>
           </div>
           <div className="stat-icon" style={{ background: '#f5f3ff', color: '#7c3aed' }}>
             <Users size={22} />
           </div>
         </div>
 
+        {/* Card 5: Tổng sản phẩm */}
         <div className="stat-card">
           <div>
             <div className="stat-label">Tổng sản phẩm</div>
-            <div className="stat-value">{loading ? '...' : report.totalProducts}</div>
+            <div className="stat-value" style={{ fontSize: '22px' }}>
+              {loading ? '...' : report.totalProducts}
+            </div>
+            <div style={{ marginTop: '6px', fontSize: '11.5px', color: 'var(--slate)' }}>
+              Bao gồm sản phẩm tạm ẩn
+            </div>
           </div>
           <div className="stat-icon" style={{ background: '#fffbeb', color: '#d97706' }}>
             <Package size={22} />
@@ -220,7 +307,7 @@ function DashboardPage() {
               <h2>Xu hướng doanh thu theo ngày</h2>
             </div>
             <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--slate)' }}>
-              {report.revenueTrend.length} ngày có phát sinh doanh thu
+              {report.revenueTrend.length} ngày phát sinh
             </span>
           </div>
 
@@ -312,7 +399,6 @@ function DashboardPage() {
           </div>
 
           <div style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            {/* Segmented Overview Bar */}
             {totalStatusOrders > 0 && (
               <div
                 style={{
@@ -397,16 +483,209 @@ function DashboardPage() {
         </div>
       </div>
 
-      {/* Top Selling Products Table */}
-      <div className="panel-card">
+      {/* Row 3: Revenue by Category Breakdown */}
+      <div className="panel-card" style={{ marginBottom: '26px' }}>
         <div className="panel-header">
-          <h2>Top sản phẩm bán chạy nhất</h2>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <PieChart size={18} color="var(--emerald)" />
+            <h2>Phân bổ doanh thu theo Danh mục sản phẩm</h2>
+          </div>
+          <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--slate)' }}>
+            {report.revenueByCategory.length} danh mục
+          </span>
+        </div>
+
+        <div style={{ padding: '22px' }}>
+          {loading ? (
+            <div style={{ padding: '24px', textAlign: 'center', color: 'var(--slate)' }}>
+              Đang tải danh mục...
+            </div>
+          ) : report.revenueByCategory.length === 0 ? (
+            <div style={{ padding: '24px', textAlign: 'center', color: 'var(--slate)' }}>
+              Chưa có dữ liệu doanh thu danh mục.
+            </div>
+          ) : (
+            <div>
+              {/* Stacked Progress Bar */}
+              <div
+                style={{
+                  display: 'flex',
+                  height: '14px',
+                  borderRadius: '999px',
+                  overflow: 'hidden',
+                  background: '#f1f5f9',
+                  marginBottom: '20px',
+                }}
+              >
+                {report.revenueByCategory.map((cat, idx) => {
+                  const color = CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
+                  const pct = Math.max(0, cat.percentage || 0);
+                  if (pct <= 0) return null;
+                  return (
+                    <div
+                      key={cat.categoryId}
+                      style={{
+                        width: `${pct}%`,
+                        background: color,
+                        transition: 'width 0.3s ease',
+                      }}
+                      title={`${cat.categoryName}: ${formatCurrency(cat.revenue)} (${pct}%)`}
+                    />
+                  );
+                })}
+              </div>
+
+              {/* Category Breakdown Grid */}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+                  gap: '16px',
+                }}
+              >
+                {report.revenueByCategory.map((cat, idx) => {
+                  const color = CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
+                  return (
+                    <div
+                      key={cat.categoryId}
+                      style={{
+                        padding: '14px 16px',
+                        borderRadius: '12px',
+                        border: '1px solid var(--border)',
+                        background: '#fafbfc',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '6px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <span
+                            style={{
+                              width: '10px',
+                              height: '10px',
+                              borderRadius: '3px',
+                              background: color,
+                              display: 'inline-block',
+                            }}
+                          />
+                          <span style={{ fontWeight: 700, fontSize: '13.5px' }}>{cat.categoryName}</span>
+                        </div>
+                        <span
+                          style={{
+                            fontWeight: 800,
+                            fontSize: '12.5px',
+                            color: color,
+                            background: '#ffffff',
+                            padding: '2px 8px',
+                            borderRadius: '999px',
+                            border: '1px solid var(--border)',
+                          }}
+                        >
+                          {cat.percentage}%
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginTop: '2px' }}>
+                        <span style={{ fontWeight: 800, fontSize: '15px', color: 'var(--navy)' }}>
+                          {formatCurrency(cat.revenue)}
+                        </span>
+                        <span style={{ fontSize: '12px', color: 'var(--slate)' }}>
+                          Đã bán: <strong>{cat.totalSold}</strong> sp
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Top Products Table with Revenue / Quantity Tabs & Link to Ranking */}
+      <div className="panel-card">
+        <div
+          className="panel-header"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+            <h2>Bảng xếp hạng Top sản phẩm</h2>
+            <div
+              style={{
+                display: 'inline-flex',
+                background: '#f1f5f9',
+                padding: '3px',
+                borderRadius: '8px',
+                gap: '2px',
+              }}
+            >
+              <button
+                type="button"
+                style={{
+                  border: 'none',
+                  outline: 'none',
+                  padding: '6px 12px',
+                  borderRadius: '6px',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  background: topTab === 'revenue' ? '#ffffff' : 'transparent',
+                  color: topTab === 'revenue' ? 'var(--emerald)' : 'var(--slate)',
+                  boxShadow: topTab === 'revenue' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                }}
+                onClick={() => setTopTab('revenue')}
+              >
+                <CircleDollarSign size={13} />
+                <span>Theo Doanh thu</span>
+              </button>
+              <button
+                type="button"
+                style={{
+                  border: 'none',
+                  outline: 'none',
+                  padding: '6px 12px',
+                  borderRadius: '6px',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  background: topTab === 'sold' ? '#ffffff' : 'transparent',
+                  color: topTab === 'sold' ? 'var(--emerald)' : 'var(--slate)',
+                  boxShadow: topTab === 'sold' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                }}
+                onClick={() => setTopTab('sold')}
+              >
+                <Flame size={13} />
+                <span>Theo Số lượng bán</span>
+              </button>
+            </div>
+          </div>
+
           <div className="toolbar-group">
-            <Link to="/users" className="btn-secondary">
-              Quản lý người dùng
-            </Link>
-            <Link to="/products" className="btn-primary">
-              Quản lý sản phẩm
+            <Link
+              to="/products?tab=ranking"
+              className="btn-primary"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                fontSize: '13px',
+                fontWeight: 700,
+              }}
+            >
+              <span>Xem xếp hạng chi tiết</span>
+              <ArrowRight size={15} />
             </Link>
           </div>
         </div>
@@ -415,9 +694,9 @@ function DashboardPage() {
           <div style={{ padding: '32px', textAlign: 'center', color: 'var(--slate)' }}>
             Đang tải dữ liệu...
           </div>
-        ) : report.topSellingProducts.length === 0 ? (
+        ) : activeTopProducts.length === 0 ? (
           <div style={{ padding: '32px', textAlign: 'center', color: 'var(--slate)' }}>
-            Chưa có dữ liệu sản phẩm bán chạy.
+            Chưa có dữ liệu sản phẩm trong khoảng thời gian này.
           </div>
         ) : (
           <table className="data-table">
@@ -431,7 +710,7 @@ function DashboardPage() {
               </tr>
             </thead>
             <tbody>
-              {report.topSellingProducts.map((p, index) => (
+              {activeTopProducts.map((p, index) => (
                 <tr key={p.productId}>
                   <td>
                     <span
@@ -462,7 +741,15 @@ function DashboardPage() {
                   </td>
                   <td>{p.categoryName}</td>
                   <td style={{ textAlign: 'right' }}>
-                    <span className="status-pill">{p.totalSold} sản phẩm</span>
+                    <span
+                      className="status-pill"
+                      style={{
+                        background: topTab === 'sold' ? '#eff6ff' : undefined,
+                        color: topTab === 'sold' ? '#2563eb' : undefined,
+                      }}
+                    >
+                      {p.totalSold} sản phẩm
+                    </span>
                   </td>
                   <td style={{ textAlign: 'right', fontWeight: 800, color: 'var(--emerald)' }}>
                     {formatCurrency(p.totalRevenue)}

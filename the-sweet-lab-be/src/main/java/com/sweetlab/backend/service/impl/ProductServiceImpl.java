@@ -55,12 +55,15 @@ public class ProductServiceImpl implements ProductService {
             Set<Allergen> excludeAllergens,
             BigDecimal minPrice,
             BigDecimal maxPrice,
+            ProductStatus status,
             Pageable pageable
     ) {
         Specification<Product> spec = (root, query, cb) -> {
             query.distinct(true);
             List<Predicate> predicates = new ArrayList<>();
-            predicates.add(cb.equal(root.get("status"), ProductStatus.ACTIVE));
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
 
             if (keyword != null && !keyword.isBlank()) {
                 String pattern = "%" + keyword.trim().toLowerCase() + "%";
@@ -169,6 +172,15 @@ public class ProductServiceImpl implements ProductService {
         Product saved = productRepository.save(product);
         productVectorService.upsertProduct(saved);
         return productMapper.toDetail(saved);
+    }
+
+    @Override
+    @Transactional
+    public ProductDetailResponse updateStatus(Long id, ProductStatus status) {
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + id));
+        product.setStatus(status);
+        return productMapper.toDetail(productRepository.save(product));
     }
 
     @Override

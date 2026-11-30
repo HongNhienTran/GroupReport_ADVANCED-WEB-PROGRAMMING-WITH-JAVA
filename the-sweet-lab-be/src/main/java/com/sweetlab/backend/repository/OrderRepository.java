@@ -34,6 +34,24 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     /**
      * [PHÂN CÔNG: BẢO - Nhánh feat/bao-admin-report-users]
+     * Đếm số lượng đơn hàng có thanh toán thành công (không bị hủy).
+     */
+    @Query("""
+        SELECT COUNT(DISTINCT o.id)
+        FROM Payment p
+        JOIN p.order o
+        WHERE p.status = com.sweetlab.backend.enums.PaymentStatus.SUCCESS
+          AND o.status != com.sweetlab.backend.enums.OrderStatus.CANCELLED
+          AND (:startDate IS NULL OR o.createdAt >= :startDate)
+          AND (:endDate IS NULL OR o.createdAt <= :endDate)
+    """)
+    long countCompletedOrders(
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate
+    );
+
+    /**
+     * [PHÂN CÔNG: BẢO - Nhánh feat/bao-admin-report-users]
      * Đếm số lượng đơn hàng theo từng trạng thái (OrderStatus).
      */
     @Query("""
