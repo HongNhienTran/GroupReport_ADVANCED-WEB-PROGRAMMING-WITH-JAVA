@@ -6,6 +6,7 @@ import com.sweetlab.backend.dto.response.PageResponse;
 import com.sweetlab.backend.dto.response.ProductDetailResponse;
 import com.sweetlab.backend.dto.response.ProductSummaryResponse;
 import com.sweetlab.backend.enums.Allergen;
+import com.sweetlab.backend.enums.ProductStatus;
 import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
@@ -22,6 +23,7 @@ public interface ProductService {
             Set<Allergen> excludeAllergens,
             BigDecimal minPrice,
             BigDecimal maxPrice,
+            ProductStatus status,
             Pageable pageable
     );
 
@@ -34,6 +36,8 @@ public interface ProductService {
     ProductDetailResponse create(ProductRequest request);
 
     ProductDetailResponse update(Long id, ProductRequest request);
+
+    ProductDetailResponse updateStatus(Long id, ProductStatus status);
 
     void delete(Long id);
 }

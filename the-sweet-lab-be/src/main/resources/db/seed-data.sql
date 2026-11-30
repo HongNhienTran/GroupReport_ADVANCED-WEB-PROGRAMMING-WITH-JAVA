@@ -808,43 +808,4 @@ INSERT INTO product_nutrition_tags (product_id, nutrition_tag_id) VALUES
 (59, 6),
 (60, 6);
 
--- 10. SAMPLE DELIVERED ORDERS & REVIEWS (Để tính derived averageRating/reviewCount)
-INSERT IGNORE INTO orders (id, order_code, user_id, status, note, shipping_recipient_name, shipping_phone, shipping_address, shipping_fee, discount_amount, created_at, updated_at) VALUES
-(1, 'TSL-2026-0001', 2, 'DELIVERED', 'Giao giờ hành chính', 'Nguyễn Minh Anh', '0902000002', '12 Nguyễn Huệ, P. Bến Nghé, Q.1, TP.HCM', 25000.00, 0.00, NOW() - INTERVAL 10 DAY, NOW() - INTERVAL 7 DAY),
-(2, 'TSL-2026-0002', 3, 'DELIVERED', 'Gọi trước khi giao', 'Trần Hoàng Nam', '0903000003', '45 Tú Xương, P. Võ Thị Sáu, Q.3, TP.HCM', 25000.00, 0.00, NOW() - INTERVAL 8 DAY, NOW() - INTERVAL 5 DAY),
-(3, 'TSL-2026-0003', 4, 'DELIVERED', '', 'Lê Thu Hiền', '0904000004', '88 Trần Thái Tông, Cầu Giấy, Hà Nội', 30000.00, 0.00, NOW() - INTERVAL 6 DAY, NOW() - INTERVAL 3 DAY),
-(4, 'TSL-2026-0004', 5, 'DELIVERED', 'Đóng gói kỹ giúp mình', 'Phạm Quốc Bảo', '0905000005', '24 Bạch Đằng, Hải Châu, Đà Nẵng', 30000.00, 0.00, NOW() - INTERVAL 4 DAY, NOW() - INTERVAL 1 DAY);
-
-INSERT IGNORE INTO payments (id, order_id, transaction_code, method, status, amount, paid_at) VALUES
-(1, 1, 'TXN-0001', 'BANKING', 'SUCCESS', 490000.00, NOW() - INTERVAL 10 DAY),
-(2, 2, 'TXN-0002', 'COD', 'SUCCESS', 540000.00, NOW() - INTERVAL 5 DAY),
-(3, 3, 'TXN-0003', 'BANKING', 'SUCCESS', 420000.00, NOW() - INTERVAL 6 DAY),
-(4, 4, 'TXN-0004', 'BANKING', 'SUCCESS', 630000.00, NOW() - INTERVAL 4 DAY);
-
-INSERT IGNORE INTO shipments (id, order_id, tracking_code, carrier, status, shipped_at, delivered_at) VALUES
-(1, 1, 'GHN-10001', 'Giao Hàng Nhanh', 'DELIVERED', NOW() - INTERVAL 9 DAY, NOW() - INTERVAL 7 DAY),
-(2, 2, 'GHN-10002', 'Giao Hàng Nhanh', 'DELIVERED', NOW() - INTERVAL 7 DAY, NOW() - INTERVAL 5 DAY),
-(3, 3, 'GHTK-20003', 'Giao Hàng Tiết Kiệm', 'DELIVERED', NOW() - INTERVAL 5 DAY, NOW() - INTERVAL 3 DAY),
-(4, 4, 'GHTK-20004', 'Giao Hàng Tiết Kiệm', 'DELIVERED', NOW() - INTERVAL 3 DAY, NOW() - INTERVAL 1 DAY);
-
-INSERT IGNORE INTO reviews (order_id, product_id, user_id, rating, comment, created_at) VALUES
-(1, 1, 2, 5, 'Socola đen 70% vị đậm đà, thơm cacao Bến Tre, ngọt thanh không bị gắt.', NOW() - INTERVAL 6 DAY),
-(2, 1, 3, 5, 'Ăn kiêng rất hợp, đóng gói cẩn thận và giao hàng nhanh.', NOW() - INTERVAL 4 DAY),
-(3, 1, 4, 4, 'Vị ngon, hơi đắng nhẹ đúng chuẩn 70%, sẽ ủng hộ tiếp.', NOW() - INTERVAL 2 DAY),
-(1, 2, 2, 5, '85% cacao ít ngọt, rất hợp cho người đang siết cân.', NOW() - INTERVAL 6 DAY),
-(4, 2, 5, 4, 'Chất lượng cacao tốt, tan mịn trong miệng.', NOW() - INTERVAL 1 DAY),
-(2, 4, 3, 5, 'Nama dừa thuần chay béo nhẹ tự nhiên, không bị ngấy.', NOW() - INTERVAL 4 DAY),
-(3, 4, 4, 5, 'Món tủ của mình mỗi tuần, ăn mát lạnh cực kỳ thích.', NOW() - INTERVAL 2 DAY),
-(1, 16, 2, 5, 'Bánh ngói hạnh nhân giòn rụm, nhiều lát hạnh nhân, không bị ngọt.', NOW() - INTERVAL 6 DAY),
-(3, 16, 4, 4, 'Hộp đẹp, bánh thơm bơ và hạnh nhân, rất đáng tiền.', NOW() - INTERVAL 2 DAY),
-(2, 17, 3, 5, 'Biscotti nguyên cám nhiều hạt, ăn sáng cùng sữa hạt rất tiện.', NOW() - INTERVAL 4 DAY),
-(4, 17, 5, 5, 'Độ giòn vừa phải, không bị cứng quá, nhiều hạt dinh dưỡng.', NOW() - INTERVAL 1 DAY),
-(1, 19, 2, 4, 'Bánh quy yến mạch socola chip thơm ngon, ít đường.', NOW() - INTERVAL 6 DAY),
-(2, 31, 3, 5, 'Kẹo dẻo dâu tây vị tự nhiên, không bị hóa chất, bé nhà mình rất thích.', NOW() - INTERVAL 4 DAY),
-(3, 31, 4, 5, 'Kẹo dẻo thuần chay dẻo vừa, chua ngọt dễ ăn.', NOW() - INTERVAL 2 DAY),
-(4, 32, 5, 4, 'Vị việt quất thơm nhẹ, gói nhỏ tiện mang theo đi làm.', NOW() - INTERVAL 1 DAY),
-(1, 46, 2, 5, 'Hộp quà An Khang thiết kế sang trọng, biếu tặng rất lịch sự.', NOW() - INTERVAL 6 DAY),
-(4, 46, 5, 5, 'Đầy đủ socola và trà thảo mộc, người nhận rất ưng ý.', NOW() - INTERVAL 1 DAY),
-(2, 47, 3, 5, 'Combo Eat Clean 7 ngày rất tiện lợi cho dân văn phòng bận rộn.', NOW() - INTERVAL 4 DAY);
-
 SET FOREIGN_KEY_CHECKS = 1;

@@ -16,6 +16,7 @@ import com.sweetlab.backend.mapper.OrderMapper;
 import com.sweetlab.backend.repository.*;
 import com.sweetlab.backend.service.OrderService;
 import com.sweetlab.backend.service.PaymentService;
+import com.sweetlab.backend.service.RealtimeEventService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
@@ -48,6 +49,7 @@ public class OrderServiceImpl implements OrderService {
     private final UserRepository userRepository;
     private final UserAddressRepository userAddressRepository;
     private final PaymentService paymentService;
+    private final RealtimeEventService realtimeEventService;
     private final OrderMapper orderMapper;
 
     @Override
@@ -192,7 +194,9 @@ public class OrderServiceImpl implements OrderService {
                     .build());
         }
 
-        return orderMapper.toResponse(savedOrder);
+        OrderResponse response = orderMapper.toResponse(savedOrder);
+        publishRealtime("ORDER_CREATED", response, accountId);
+        return response;
     }
 
     @Override
@@ -241,7 +245,9 @@ public class OrderServiceImpl implements OrderService {
         paymentService.syncPaymentOnOrderCancelledOrReturned(order, true);
 
         Order saved = orderRepository.save(order);
-        return orderMapper.toResponse(saved);
+        OrderResponse response = orderMapper.toResponse(saved);
+        publishRealtime("ORDER_UPDATED", response, accountId);
+        return response;
     }
 
     @Override
@@ -339,7 +345,9 @@ public class OrderServiceImpl implements OrderService {
         order.setStatus(targetStatus);
 
         Order saved = orderRepository.save(order);
-        return orderMapper.toResponse(saved);
+        OrderResponse response = orderMapper.toResponse(saved);
+        publishRealtime("ORDER_UPDATED", response, resolveAccountId(saved));
+        return response;
     }
 
     @Override
@@ -354,6 +362,12 @@ public class OrderServiceImpl implements OrderService {
         }
 
         Shipment shipment = ensureShipmentExists(order);
+
+        if (order.getStatus() == OrderStatus.DELIVERED
+                || order.getStatus() == OrderStatus.CANCELLED
+                || order.getStatus() == OrderStatus.RETURNED) {
+            throw new BadRequestException("Đơn hàng đã ở trạng thái kết thúc (" + order.getStatus() + "), không thể chỉnh sửa vận đơn");
+        }
 
         if (request.getCarrier() != null) {
             shipment.setCarrier(request.getCarrier().trim());
@@ -398,9 +412,8 @@ public class OrderServiceImpl implements OrderService {
             }
             case RETURNED -> {
                 if (order.getStatus() != OrderStatus.SHIPPING
-                        && order.getStatus() != OrderStatus.DELIVERED
                         && order.getStatus() != OrderStatus.RETURNED) {
-                    throw new BadRequestException("Chỉ có thể chuyển vận đơn sang hoàn trả (RETURNED) khi đơn đang giao hoặc đã giao");
+                    throw new BadRequestException("Chỉ có thể chuyển vận đơn sang hoàn trả (RETURNED) khi đơn đang giao (SHIPPING)");
                 }
                 if (order.getStatus() != OrderStatus.RETURNED) {
                     restoreInventoryAndVoucher(order, false);
@@ -417,7 +430,9 @@ public class OrderServiceImpl implements OrderService {
 
         shipmentRepository.save(shipment);
         Order savedOrder = orderRepository.save(order);
-        return orderMapper.toResponse(savedOrder);
+        OrderResponse response = orderMapper.toResponse(savedOrder);
+        publishRealtime("ORDER_UPDATED", response, resolveAccountId(savedOrder));
+        return response;
     }
 
     @Override
@@ -425,7 +440,22 @@ public class OrderServiceImpl implements OrderService {
     public OrderResponse updatePaymentStatus(Long orderId, UpdatePaymentStatusRequest request) {
         Order order = findOrderOrThrow(orderId);
         paymentService.handlePaymentCallback(order.getId(), request.getStatus(), request.getTransactionCode());
-        return orderMapper.toResponse(order);
+        OrderResponse response = orderMapper.toResponse(order);
+        publishRealtime("ORDER_UPDATED", response, resolveAccountId(order));
+        return response;
+    }
+
+    private void publishRealtime(String eventName, OrderResponse response, Long customerAccountId) {
+        if (realtimeEventService != null) {
+            realtimeEventService.publishOrderEventAfterCommit(eventName, response, customerAccountId);
+        }
+    }
+
+    private Long resolveAccountId(Order order) {
+        if (order != null && order.getUser() != null && order.getUser().getAccount() != null) {
+            return order.getUser().getAccount().getId();
+        }
+        return null;
     }
 
     private User resolveAuthenticatedUser(Long accountId) {
@@ -523,8 +553,7 @@ public class OrderServiceImpl implements OrderService {
             case PENDING -> target == OrderStatus.CONFIRMED || target == OrderStatus.CANCELLED;
             case CONFIRMED -> target == OrderStatus.SHIPPING || target == OrderStatus.CANCELLED;
             case SHIPPING -> target == OrderStatus.DELIVERED || target == OrderStatus.RETURNED;
-            case DELIVERED -> target == OrderStatus.RETURNED;
-            case CANCELLED, RETURNED -> false;
+            case DELIVERED, CANCELLED, RETURNED -> false;
         };
 
         if (!valid) {

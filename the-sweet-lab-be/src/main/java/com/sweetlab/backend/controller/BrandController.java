@@ -2,16 +2,21 @@ package com.sweetlab.backend.controller;
 
 import com.sweetlab.backend.dto.request.BrandRequest;
 import com.sweetlab.backend.dto.response.ApiResponse;
+import com.sweetlab.backend.dto.response.BrandDetailAnalyticsResponse;
+import com.sweetlab.backend.dto.response.BrandPerformanceResponse;
 import com.sweetlab.backend.dto.response.BrandResponse;
 import com.sweetlab.backend.service.BrandService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
@@ -62,5 +67,28 @@ public class BrandController {
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
         brandService.delete(id);
         return ResponseEntity.ok(ApiResponse.ok(null, "Brand deleted"));
+    }
+
+    @GetMapping("/admin/brands/performance")
+    @Operation(summary = "Thống kê hiệu suất kinh doanh của tất cả nhãn hàng (Admin)")
+    public ResponseEntity<ApiResponse<List<BrandPerformanceResponse>>> getBrandPerformance(
+            @Parameter(description = "Từ ngày (ISO format: YYYY-MM-DDTHH:mm:ss)")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fromDate,
+            @Parameter(description = "Đến ngày (ISO format: YYYY-MM-DDTHH:mm:ss)")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime toDate
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok(brandService.getAllBrandPerformance(fromDate, toDate), "Brand performance fetched"));
+    }
+
+    @GetMapping("/admin/brands/{id}/analytics")
+    @Operation(summary = "Phân tích chi tiết nhãn hàng kèm danh sách sản phẩm thuộc nhãn hàng (Admin)")
+    public ResponseEntity<ApiResponse<BrandDetailAnalyticsResponse>> getBrandDetailAnalytics(
+            @PathVariable Long id,
+            @Parameter(description = "Từ ngày (ISO format: YYYY-MM-DDTHH:mm:ss)")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fromDate,
+            @Parameter(description = "Đến ngày (ISO format: YYYY-MM-DDTHH:mm:ss)")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime toDate
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok(brandService.getBrandDetailAnalytics(id, fromDate, toDate), "Brand detail analytics fetched"));
     }
 }

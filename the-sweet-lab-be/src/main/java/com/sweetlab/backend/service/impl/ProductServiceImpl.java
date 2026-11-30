@@ -1,5 +1,6 @@
 package com.sweetlab.backend.service.impl;
 
+import com.sweetlab.backend.ai.ProductVectorService;
 import com.sweetlab.backend.dto.request.ProductRequest;
 import com.sweetlab.backend.dto.response.NutritionTagResponse;
 import com.sweetlab.backend.dto.response.PageResponse;
@@ -42,6 +43,7 @@ public class ProductServiceImpl implements ProductService {
     private final BrandRepository brandRepository;
     private final NutritionTagRepository nutritionTagRepository;
     private final ProductMapper productMapper;
+    private final ProductVectorService productVectorService;
 
     @Override
     @Transactional(readOnly = true)
@@ -53,12 +55,15 @@ public class ProductServiceImpl implements ProductService {
             Set<Allergen> excludeAllergens,
             BigDecimal minPrice,
             BigDecimal maxPrice,
+            ProductStatus status,
             Pageable pageable
     ) {
         Specification<Product> spec = (root, query, cb) -> {
             query.distinct(true);
             List<Predicate> predicates = new ArrayList<>();
-            predicates.add(cb.equal(root.get("status"), ProductStatus.ACTIVE));
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
 
             if (keyword != null && !keyword.isBlank()) {
                 String pattern = "%" + keyword.trim().toLowerCase() + "%";
@@ -147,7 +152,9 @@ public class ProductServiceImpl implements ProductService {
 
         Product product = new Product();
         applyRequest(product, request);
-        return productMapper.toDetail(productRepository.save(product));
+        Product saved = productRepository.save(product);
+        productVectorService.upsertProduct(saved);
+        return productMapper.toDetail(saved);
     }
 
     @Override
@@ -162,6 +169,17 @@ public class ProductServiceImpl implements ProductService {
         }
 
         applyRequest(product, request);
+        Product saved = productRepository.save(product);
+        productVectorService.upsertProduct(saved);
+        return productMapper.toDetail(saved);
+    }
+
+    @Override
+    @Transactional
+    public ProductDetailResponse updateStatus(Long id, ProductStatus status) {
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + id));
+        product.setStatus(status);
         return productMapper.toDetail(productRepository.save(product));
     }
 
@@ -172,6 +190,7 @@ public class ProductServiceImpl implements ProductService {
             throw new ResourceNotFoundException("Product not found with id: " + id);
         }
         productRepository.deleteById(id);
+        productVectorService.deleteProduct(id);
     }
 
     private void applyRequest(Product product, ProductRequest request) {

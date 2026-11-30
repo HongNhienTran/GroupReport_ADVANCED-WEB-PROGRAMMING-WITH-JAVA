@@ -194,6 +194,23 @@ function OrdersPage() {
     };
   }, [isAuthenticated, searchParams, setSearchParams]);
 
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    return subscribeCustomerOrderEvents((eventName, incomingOrder) => {
+      if (!incomingOrder?.id) return;
+      setOrders((prev) => {
+        const exists = prev.some((o) => o.id === incomingOrder.id);
+        if (exists) {
+          return prev.map((o) => (o.id === incomingOrder.id ? incomingOrder : o));
+        }
+        if (eventName === 'ORDER_CREATED') {
+          return [incomingOrder, ...prev];
+        }
+        return prev;
+      });
+    });
+  }, [isAuthenticated]);
+
   const countsByStatus = useMemo(() => {
     const counts = { ALL: orders.length };
     for (const order of orders) {
