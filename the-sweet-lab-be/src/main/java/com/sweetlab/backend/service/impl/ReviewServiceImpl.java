@@ -37,6 +37,12 @@ public class ReviewServiceImpl implements ReviewService {
     @Transactional(readOnly = true)
     public PageResponse<AdminReviewResponse> searchAdmin(String keyword, Integer rating, ReviewStatus status,
                                                           String sort, int page, int size) {
+        return searchAdmin(keyword, rating, status, sort, page, size, null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<AdminReviewResponse> searchAdmin(String keyword, Integer rating, ReviewStatus status, String sort, int page, int size, Long productId) {
         Sort ordering = switch (sort) {
             case "newest" -> Sort.by(Sort.Order.desc("createdAt"));
             case "oldest" -> Sort.by("createdAt");
@@ -46,7 +52,16 @@ public class ReviewServiceImpl implements ReviewService {
         };
         if ((long) page * size > Integer.MAX_VALUE) throw new BadRequestException("Số trang quá lớn");
         var pageable = PageRequest.of(page, size, ordering.and(Sort.by("id.orderId", "id.productId")));
-        return PageResponse.from(reviewRepository.searchAdmin(keyword.strip(), rating, status, pageable));
+        return PageResponse.from(reviewRepository.searchAdmin(keyword.strip(), rating, status, productId, pageable));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Map<String, Object> analytics() {
+        long[] counts = new long[5];
+        for (Object[] row : reviewRepository.ratingCounts()) counts[((Number) row[0]).intValue() - 1] = ((Number) row[1]).longValue();
+        var products = reviewRepository.productStatistics().stream().map(row -> java.util.Map.of("productId", row[0], "name", row[1], "average", row[2], "count", row[3])).toList();
+        return java.util.Map.of("counts", counts, "products", products);
     }
 
     @Override

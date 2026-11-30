@@ -68,6 +68,7 @@ public interface ReviewRepository extends JpaRepository<Review, ReviewId> {
     String ADMIN_FROM = " from Review r join r.product p join r.order o join r.user u ";
     String ADMIN_FILTER = """
         where (:rating is null or r.rating = :rating)
+          and (:productId is null or p.id = :productId)
           and (:status is null or r.moderationStatus = :status)
           and (:keyword = '' or locate(lower(:keyword), lower(p.name)) > 0
                or locate(lower(:keyword), lower(u.fullName)) > 0
@@ -76,7 +77,7 @@ public interface ReviewRepository extends JpaRepository<Review, ReviewId> {
         """;
 
     @Query(value = ADMIN_ROW + ADMIN_FROM + ADMIN_FILTER, countQuery = "select count(r)" + ADMIN_FROM + ADMIN_FILTER)
-    Page<AdminReviewResponse> searchAdmin(String keyword, Integer rating, ReviewStatus status, Pageable pageable);
+    Page<AdminReviewResponse> searchAdmin(String keyword, Integer rating, ReviewStatus status, Long productId, Pageable pageable);
 
     @Query(ADMIN_ROW + ADMIN_FROM + "where r.id = :id")
     Optional<AdminReviewResponse> findAdminDetail(ReviewId id);
@@ -89,6 +90,12 @@ public interface ReviewRepository extends JpaRepository<Review, ReviewId> {
         from Review r
         """)
     ReviewStatisticsResponse statistics();
+
+    @Query("select r.rating, count(r) from Review r group by r.rating")
+    List<Object[]> ratingCounts();
+
+    @Query("select r.product.id, r.product.name, avg(r.rating), count(r) from Review r group by r.product.id, r.product.name")
+    List<Object[]> productStatistics();
 
     @Modifying
     @Query("update Review r set r.moderationStatus = :status where r.id = :id")

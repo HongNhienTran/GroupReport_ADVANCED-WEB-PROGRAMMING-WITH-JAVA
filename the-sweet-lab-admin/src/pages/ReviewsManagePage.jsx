@@ -92,8 +92,10 @@ function ReviewDialog({ row, mode, onClose, onSaved }) {
 
 export default function ReviewsManagePage() {
   const [search, setSearch] = useState('');
-  const [query, setQuery] = useState({ keyword: '', rating: '', status: '', sort: 'newest', page: 0 });
+  const [query, setQuery] = useState({ keyword: '', productId: '', rating: '', status: '', sort: 'newest', page: 0 });
   const [page, setPage] = useState(null);
+  const [analytics, setAnalytics] = useState(null);
+  const [analyticsError, setAnalyticsError] = useState('');
   const [stats, setStats] = useState(null);
   const [listError, setListError] = useState('');
   const [statsError, setStatsError] = useState('');
@@ -107,6 +109,8 @@ export default function ReviewsManagePage() {
     let active = true;
     setStatsError('');
     setStats(null);
+    setAnalytics(null); setAnalyticsError('');
+    reviewApi.analytics().then(({ data }) => { if (active) setAnalytics(data); }).catch(err => { if (active) setAnalyticsError(errorText(err)); });
     reviewApi.statistics().then(({ data }) => { if (active) setStats(data); })
       .catch((err) => { if (active) setStatsError(errorText(err)); });
     return () => { active = false; };
@@ -115,7 +119,7 @@ export default function ReviewsManagePage() {
     let active = true;
     setPage(null);
     setListError('');
-    reviewApi.list({ ...query, rating: query.rating || undefined, status: query.status || undefined })
+    reviewApi.list({ ...query, productId: query.productId || undefined, rating: query.rating || undefined, status: query.status || undefined })
       .then(({ data }) => {
         if (!active) return;
         const lastPage = Math.max(0, data.totalPages - 1);
@@ -132,6 +136,13 @@ export default function ReviewsManagePage() {
           ? stats[key].toLocaleString('vi-VN', { maximumFractionDigits: 1 }) : stats[key].toLocaleString('vi-VN')}</div>
       </div><span className="stat-icon"><Icon size={20} /></span></div>)}</div>
     {statsError && <div className="error-banner" role="alert">Không tải được thống kê. {statsError}</div>}
+    {analyticsError && <p role="alert">{analyticsError}</p>}
+    {analytics && <section className="panel-card"><h2>Phân tích đánh giá sản phẩm</h2>
+      {[5,4,3,2,1].map(n => <div key={n}>{n} sao: <progress max={stats?.total || 1} value={analytics.counts[n-1]} /> {analytics.counts[n-1]}</div>)}
+      <p>Tích cực: {analytics.counts[3]+analytics.counts[4]} · Trung lập: {analytics.counts[2]} · Tiêu cực: {analytics.counts[0]+analytics.counts[1]}</p>
+      {(() => { const ranked = analytics.products.filter(p => p.count >= 3).sort((a,b) => b.average-a.average || b.count-a.count); return <p>Cao nhất: {ranked[0]?.name || 'Chưa đủ dữ liệu'} · Thấp nhất: {ranked.at(-1)?.name || 'Chưa đủ dữ liệu'} (ít nhất 3 đánh giá)</p>; })()}
+      <details><summary>Thống kê từng sản phẩm</summary><table className="data-table"><thead><tr><th>Sản phẩm</th><th>Điểm trung bình</th><th>Số đánh giá</th></tr></thead><tbody>{analytics.products.map(p => <tr key={p.productId}><td>{p.name}</td><td>{p.average.toFixed(2)}</td><td>{p.count}</td></tr>)}</tbody></table></details>
+    </section>}
     <section className="panel-card">
       <div className="panel-header"><h2>Đánh giá sản phẩm</h2>
         <button className="btn-secondary" onClick={reload}>Tải lại</button></div>
@@ -141,6 +152,7 @@ export default function ReviewsManagePage() {
             placeholder="Sản phẩm, khách, mã đơn, nhận xét" value={search} onChange={(e) => setSearch(e.target.value)} />
           <button className="btn-secondary" type="submit"><Search size={15} /> Tìm</button>
         </form>
+        <select className="select-input" aria-label="Lọc theo sản phẩm" value={query.productId} onChange={e => filter('productId', e.target.value)}><option value="">Tất cả sản phẩm</option>{analytics?.products.map(p => <option key={p.productId} value={p.productId}>{p.name}</option>)}</select>
         <select className="select-input" aria-label="Lọc theo số sao" value={query.rating} onChange={(e) => filter('rating', e.target.value)}>
           <option value="">Tất cả số sao</option>{[1,2,3,4,5].map(n => <option key={n} value={n}>{n} sao</option>)}</select>
         <select className="select-input" aria-label="Lọc theo trạng thái" value={query.status} onChange={(e) => filter('status', e.target.value)}>

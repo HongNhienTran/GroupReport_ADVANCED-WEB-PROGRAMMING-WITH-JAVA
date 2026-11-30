@@ -60,6 +60,19 @@ class VoucherServiceImplTest {
         assertThatThrownBy(() -> service.validate("MISSING", BigDecimal.TEN)).isInstanceOf(ResourceNotFoundException.class);
     }
 
+    @Test void togglePreservesUsageAndDates() {
+        when(repository.lockById(1L)).thenReturn(Optional.of(voucher));
+        when(repository.saveAndFlush(voucher)).thenReturn(voucher);
+        voucher.setUsedCount(1);
+        var end = voucher.getEndDate();
+        var start = voucher.getStartDate();
+        assertThat(service.setEnabled(1L, false).enabled()).isFalse();
+        assertThat(service.setEnabled(1L, true).enabled()).isTrue();
+        assertThat(voucher.getUsedCount()).isEqualTo(1);
+        assertThat(voucher.getEndDate()).isEqualTo(end);
+        assertThat(voucher.getStartDate()).isEqualTo(start);
+    }
+
     @Test void disabled() {
         voucher.setEnabled(false);
         rejected("vô hiệu hóa");

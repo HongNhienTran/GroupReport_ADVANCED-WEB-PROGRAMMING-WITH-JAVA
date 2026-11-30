@@ -52,6 +52,11 @@ public class VoucherController {
         return ApiResponse.ok(voucherService.update(id, request), "Đã cập nhật voucher");
     }
 
+    @PatchMapping("/admin/vouchers/{id}/status")
+    public ApiResponse<VoucherResponse> setEnabled(@PathVariable Long id, @RequestParam boolean enabled) {
+        return ApiResponse.ok(voucherService.setEnabled(id, enabled), "Đã cập nhật trạng thái voucher");
+    }
+
     @DeleteMapping("/admin/vouchers/{id}")
     public ApiResponse<Void> disable(@PathVariable Long id) {
         voucherService.disable(id);
