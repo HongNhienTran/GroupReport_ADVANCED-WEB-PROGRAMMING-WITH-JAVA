@@ -41,7 +41,8 @@ public class SecurityConfig {
             "/api/v1/cart",
             "/api/v1/cart/items",
             "/api/v1/cart/items/**",
-            "/api/v1/ai/advisor/**"
+            "/api/v1/ai/advisor/**",
+            "/api/v1/payments/payos/webhook"
     };
 
     private static final String[] PUBLIC_GET_ENDPOINTS = {

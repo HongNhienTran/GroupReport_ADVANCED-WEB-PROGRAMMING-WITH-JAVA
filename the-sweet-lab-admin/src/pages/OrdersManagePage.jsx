@@ -1,6 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Eye, RefreshCw } from 'lucide-react';
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  CreditCard,
+  Eye,
+  MapPin,
+  Package,
+  RefreshCw,
+  Truck,
+  X,
+} from 'lucide-react';
 import { orderAdminApi } from '../api/orderAdminApi';
 import { subscribeAdminOrderEvents } from '../api/realtimeApi';
 import AdminLayout from '../layouts/AdminLayout';
@@ -35,22 +45,20 @@ function Badge({ meta, fallback }) {
 function OrdersManagePage() {
   const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
-  const [pageInfo, setPageInfo] = useState({ page: 0, totalPages: 0, totalElements: 0 });
+  const [pageInfo, setPageInfo] = useState({ page: 0, size: 5, totalPages: 0, totalElements: 0 });
   const [statusFilter, setStatusFilter] = useState('');
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(5);
   const [reloadTick, setReloadTick] = useState(0);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState('');
 
   useEffect(() => {
     let active = true;
-    const params = { page, size: 10 };
+    const params = { page, size: pageSize };
     if (statusFilter) {
       params.status = statusFilter;
-    }
-    if (keyword.trim()) {
-      params.keyword = keyword.trim();
     }
 
     orderAdminApi
@@ -61,6 +69,7 @@ function OrdersManagePage() {
         setOrders(data.content || []);
         setPageInfo({
           page: data.page ?? 0,
+          size: data.size ?? pageSize,
           totalPages: data.totalPages ?? 0,
           totalElements: data.totalElements ?? 0,
         });
@@ -77,7 +86,7 @@ function OrdersManagePage() {
     return () => {
       active = false;
     };
-  }, [page, statusFilter, keyword, reloadTick]);
+  }, [page, pageSize, statusFilter, reloadTick]);
 
   useEffect(() => {
     return subscribeAdminOrderEvents((eventName, incomingOrder) => {
@@ -264,41 +273,106 @@ function OrdersManagePage() {
           </div>
         )}
 
-        {pageInfo.totalPages > 1 && (
+        {!loading && pageInfo.totalElements > 0 && (
           <div
             style={{
               padding: '14px 20px',
               display: 'flex',
-              justifyContent: 'flex-end',
-              gap: '8px',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '12px',
               borderTop: '1px solid var(--border)',
+              background: '#fcfcfd',
             }}
           >
-            <button
-              type="button"
-              className="btn-secondary"
-              disabled={page === 0}
-              onClick={() => {
-                setLoading(true);
-                setPage((p) => Math.max(0, p - 1));
-              }}
-            >
-              Trước
-            </button>
-            <span style={{ alignSelf: 'center', fontSize: '13px', fontWeight: 600 }}>
-              Trang {pageInfo.page + 1} / {pageInfo.totalPages}
-            </span>
-            <button
-              type="button"
-              className="btn-secondary"
-              disabled={page >= pageInfo.totalPages - 1}
-              onClick={() => {
-                setLoading(true);
-                setPage((p) => p + 1);
-              }}
-            >
-              Sau
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '13px', color: 'var(--slate)' }}>
+                Hiển thị{' '}
+                <strong style={{ color: 'var(--navy)' }}>
+                  {pageInfo.page * pageInfo.size + 1}–
+                  {Math.min((pageInfo.page + 1) * pageInfo.size, pageInfo.totalElements)}
+                </strong>{' '}
+                trong tổng số{' '}
+                <strong style={{ color: 'var(--navy)' }}>{pageInfo.totalElements}</strong> đơn hàng
+              </span>
+
+              <select
+                className="select-input"
+                aria-label="Số đơn hàng mỗi trang"
+                value={pageSize}
+                onChange={(e) => {
+                  setLoading(true);
+                  setPageSize(Number(e.target.value));
+                  setPage(0);
+                }}
+                style={{ padding: '6px 10px', fontSize: '12.5px' }}
+              >
+                <option value={5}>5 đơn / trang</option>
+                <option value={10}>10 đơn / trang</option>
+                <option value={20}>20 đơn / trang</option>
+              </select>
+            </div>
+
+            {pageInfo.totalPages > 1 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  style={{ padding: '6px 10px' }}
+                  disabled={page === 0}
+                  onClick={() => {
+                    setLoading(true);
+                    setPage((p) => Math.max(0, p - 1));
+                  }}
+                  aria-label="Trang trước"
+                >
+                  <ChevronLeft size={15} />
+                </button>
+
+                {Array.from({ length: pageInfo.totalPages }, (_, idx) => {
+                  const active = idx === pageInfo.page;
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => {
+                        if (idx === page) return;
+                        setLoading(true);
+                        setPage(idx);
+                      }}
+                      style={{
+                        minWidth: '34px',
+                        height: '34px',
+                        padding: '0 10px',
+                        borderRadius: '8px',
+                        border: `1px solid ${active ? 'var(--emerald)' : 'var(--border)'}`,
+                        background: active ? 'var(--emerald)' : '#ffffff',
+                        color: active ? '#ffffff' : 'var(--navy)',
+                        fontSize: '13px',
+                        fontWeight: 700,
+                      }}
+                    >
+                      {idx + 1}
+                    </button>
+                  );
+                })}
+
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  style={{ padding: '6px 10px' }}
+                  disabled={page >= pageInfo.totalPages - 1}
+                  onClick={() => {
+                    setLoading(true);
+                    setPage((p) => p + 1);
+                  }}
+                  aria-label="Trang sau"
+                >
+                  <ChevronRight size={15} />
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

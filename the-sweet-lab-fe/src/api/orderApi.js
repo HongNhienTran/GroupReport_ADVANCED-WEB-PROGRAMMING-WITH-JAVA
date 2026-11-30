@@ -10,7 +10,8 @@ export const orderApi = {
    *   shippingAddress?: string,
    *   paymentMethod: 'COD' | 'BANKING',
    *   voucherCode?: string,
-   *   note?: string
+   *   note?: string,
+   *   selectedVariantIds?: number[]
    * }} payload
    */
   checkout: (payload) => axiosClient.post('/orders/checkout', payload),
@@ -38,4 +39,16 @@ export const orderApi = {
    * @param {{ code: string, orderAmount: number }} payload
    */
   validateVoucher: (payload) => axiosClient.post('/vouchers/validate', payload),
+
+  /**
+   * Tạo (hoặc tạo lại) link thanh toán VietQR PayOS cho đơn hàng BANKING.
+   * @param {number | string} orderId
+   */
+  createPayOsLink: (orderId) => axiosClient.post(`/payments/payos/create/${orderId}`),
+
+  /**
+   * Xác thực trạng thái giao dịch PayOS trực tiếp với server PayOS sau khi redirect về Return URL.
+   * @param {number | string} payosOrderCode
+   */
+  verifyPayOsPayment: (payosOrderCode) => axiosClient.post(`/payments/payos/verify/${payosOrderCode}`),
 };

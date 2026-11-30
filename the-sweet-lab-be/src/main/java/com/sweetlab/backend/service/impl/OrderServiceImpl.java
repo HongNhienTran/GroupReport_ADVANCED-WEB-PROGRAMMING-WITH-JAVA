@@ -64,13 +64,30 @@ public class OrderServiceImpl implements OrderService {
             throw new BadRequestException("Giỏ hàng của bạn đang trống");
         }
 
+        List<CartItem> itemsToCheckout;
+        Set<Long> selectedVariantIdSet = null;
+        if (request.getSelectedVariantIds() != null && !request.getSelectedVariantIds().isEmpty()) {
+            selectedVariantIdSet = request.getSelectedVariantIds().stream()
+                    .filter(Objects::nonNull)
+                    .collect(java.util.stream.Collectors.toSet());
+            final Set<Long> filterIds = selectedVariantIdSet;
+            itemsToCheckout = cart.getItems().stream()
+                    .filter(ci -> ci.getProductVariant() != null && filterIds.contains(ci.getProductVariant().getId()))
+                    .toList();
+            if (itemsToCheckout.isEmpty()) {
+                throw new BadRequestException("Không tìm thấy sản phẩm đã chọn trong giỏ hàng của bạn");
+            }
+        } else {
+            itemsToCheckout = new ArrayList<>(cart.getItems());
+        }
+
         ShippingSnapshot shippingSnapshot = resolveShippingSnapshot(user, request);
 
         List<OrderItem> orderItems = new ArrayList<>();
         Map<Long, Product> purchasedProducts = new LinkedHashMap<>();
         BigDecimal subtotal = BigDecimal.ZERO;
 
-        for (CartItem cartItem : cart.getItems()) {
+        for (CartItem cartItem : itemsToCheckout) {
             if (cartItem.getQuantity() <= 0) {
                 throw new BadRequestException("Số lượng sản phẩm trong giỏ hàng không hợp lệ");
             }
@@ -160,7 +177,12 @@ public class OrderServiceImpl implements OrderService {
         Shipment savedShipment = shipmentRepository.save(shipment);
         savedOrder.setShipment(savedShipment);
 
-        cart.getItems().clear();
+        if (selectedVariantIdSet != null) {
+            final Set<Long> purchasedIds = selectedVariantIdSet;
+            cart.getItems().removeIf(ci -> ci.getProductVariant() != null && purchasedIds.contains(ci.getProductVariant().getId()));
+        } else {
+            cart.getItems().clear();
+        }
         cartRepository.save(cart);
 
         for (Product purchasedProduct : purchasedProducts.values()) {

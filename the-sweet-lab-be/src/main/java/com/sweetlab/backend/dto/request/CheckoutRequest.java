@@ -5,6 +5,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.*;
 
+import java.util.List;
+
 /**
  * Request payload for placing an order from the authenticated user's cart.
  * Supports either selecting a saved {@code addressId} or providing explicit shipping details.
@@ -35,4 +37,10 @@ public class CheckoutRequest {
 
     @Size(max = 1000, message = "Ghi chú đơn hàng tối đa 1000 ký tự")
     private String note;
+
+    /**
+     * Optional list of {@code ProductVariant.id} selected from the user's cart.
+     * When null or empty, all items currently in the cart are checked out.
+     */
+    private List<Long> selectedVariantIds;
 }

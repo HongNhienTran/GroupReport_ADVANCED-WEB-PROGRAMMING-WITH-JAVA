@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
   CreditCard,
+  ExternalLink,
   MapPin,
   Package,
   RefreshCw,
@@ -13,11 +14,14 @@ import {
   XCircle,
 } from 'lucide-react';
 import { orderApi } from '../api/orderApi';
-import { subscribeCustomerOrderEvents } from '../api/realtimeApi';
+import Pagination from '../components/products/Pagination';
 import OrderReviewAction from '../components/review/OrderReviewAction';
 import { useAuth } from '../context/AuthContext';
 import MainLayout from '../layouts/MainLayout';
 import { formatCurrency, getCategoryImage } from '../utils/format';
+
+const ORDERS_PER_PAGE = 5;
+const payOsVerifyInFlight = new Map();
 
 const ORDER_TABS = [
   { key: 'ALL', label: 'Tất cả' },
@@ -93,11 +97,13 @@ function StatusBadge({ meta }) {
 function OrdersPage() {
   const { isAuthenticated } = useAuth();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('ALL');
-  const [error, setError] = useState('');
+  const [currentPage, setCurrentPage] = useState(0);
+  const [error, setError] = useState(() => location.state?.payosWarning || '');
   const [bannerMsg, setBannerMsg] = useState(() =>
     location.state?.justCreatedOrderCode
       ? `Đặt hàng thành công! Mã đơn hàng của bạn là ${location.state.justCreatedOrderCode}.`
@@ -106,6 +112,8 @@ function OrdersPage() {
 
   const [confirmCancelOrder, setConfirmCancelOrder] = useState(null);
   const [cancellingId, setCancellingId] = useState(null);
+  const [payingOrderId, setPayingOrderId] = useState(null);
+  const [verifyingOrderId, setVerifyingOrderId] = useState(null);
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
@@ -123,23 +131,68 @@ function OrdersPage() {
   useEffect(() => {
     if (!isAuthenticated) return;
     let active = true;
-    orderApi
-      .getMyOrders()
-      .then((res) => {
+
+    const payosOrderCode = searchParams.get('orderCode');
+    const isCancelReturn = searchParams.get('cancel') === 'true';
+
+    const runInitialLoad = async () => {
+      try {
+        if (payosOrderCode && /^\d+$/.test(payosOrderCode)) {
+          try {
+            let verifyPromise = payOsVerifyInFlight.get(payosOrderCode);
+            if (!verifyPromise) {
+              verifyPromise = orderApi.verifyPayOsPayment(payosOrderCode);
+              payOsVerifyInFlight.set(payosOrderCode, verifyPromise);
+            }
+            const verifyRes = await verifyPromise;
+            if (active) {
+              if (verifyRes?.data?.status === 'SUCCESS') {
+                setBannerMsg(
+                  `Thanh toán PayOS thành công (mã giao dịch ${payosOrderCode})! Đơn hàng của bạn đã được xác nhận thanh toán.`
+                );
+                setError('');
+              } else if (isCancelReturn) {
+                setError(
+                  'Bạn đã hủy thao tác thanh toán PayOS. Bạn có thể bấm "Thanh toán PayOS" bên dưới để thanh toán lại bất cứ lúc nào.'
+                );
+              }
+            }
+          } catch (verifyErr) {
+            payOsVerifyInFlight.delete(payosOrderCode);
+            if (active && isCancelReturn) {
+              setError(
+                'Bạn đã hủy thao tác thanh toán PayOS. Bạn có thể bấm "Thanh toán PayOS" bên dưới để thanh toán lại.'
+              );
+            } else if (active) {
+              setError(
+                verifyErr?.response?.data?.message ||
+                  'Chưa thể xác thực giao dịch PayOS tự động. Vui lòng bấm "Kiểm tra thanh toán" trên đơn hàng.'
+              );
+            }
+          } finally {
+            if (active) {
+              setSearchParams({}, { replace: true });
+            }
+          }
+        }
+
+        const res = await orderApi.getMyOrders();
         if (active) setOrders(res?.data || []);
-      })
-      .catch((err) => {
+      } catch (err) {
         if (active) {
           setError(err?.response?.data?.message || 'Không thể tải danh sách đơn hàng của bạn.');
         }
-      })
-      .finally(() => {
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    };
+
+    runInitialLoad();
+
     return () => {
       active = false;
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, searchParams, setSearchParams]);
 
   useEffect(() => {
     if (!isAuthenticated) return undefined;
@@ -171,6 +224,14 @@ function OrdersPage() {
     return orders.filter((o) => o.status === activeTab);
   }, [orders, activeTab]);
 
+  const totalPages = Math.ceil(filteredOrders.length / ORDERS_PER_PAGE);
+  const safePage = totalPages > 0 ? Math.min(currentPage, totalPages - 1) : 0;
+
+  const paginatedOrders = useMemo(() => {
+    const start = safePage * ORDERS_PER_PAGE;
+    return filteredOrders.slice(start, start + ORDERS_PER_PAGE);
+  }, [filteredOrders, safePage]);
+
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
@@ -191,6 +252,50 @@ function OrdersPage() {
       setConfirmCancelOrder(null);
     } finally {
       setCancellingId(null);
+    }
+  };
+
+  const handlePayWithPayOs = async (order) => {
+    setPayingOrderId(order.id);
+    setError('');
+    try {
+      const res = await orderApi.createPayOsLink(order.id);
+      if (res?.data?.checkoutUrl) {
+        window.location.href = res.data.checkoutUrl;
+        return;
+      }
+      setError('Không nhận được đường dẫn thanh toán từ PayOS.');
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Không thể tạo link thanh toán PayOS cho đơn hàng này.');
+    } finally {
+      setPayingOrderId(null);
+    }
+  };
+
+  const handleVerifyPayOs = async (order) => {
+    const txCode = order.payment?.transactionCode;
+    if (!txCode || !/^\d+$/.test(txCode)) {
+      setError('Đơn hàng này chưa có mã giao dịch PayOS. Vui lòng bấm "Thanh toán PayOS".');
+      return;
+    }
+    setVerifyingOrderId(order.id);
+    setError('');
+    try {
+      const res = await orderApi.verifyPayOsPayment(txCode);
+      if (res?.data?.status === 'SUCCESS') {
+        setOrders((prev) =>
+          prev.map((o) => (o.id === order.id ? { ...o, payment: res.data } : o))
+        );
+        setBannerMsg(`Đơn hàng ${order.orderCode} đã được xác nhận thanh toán thành công!`);
+      } else {
+        setError(
+          `Giao dịch ${txCode} trên PayOS hiện vẫn đang chờ thanh toán. Nếu bạn vừa chuyển khoản, hãy thử lại sau vài giây.`
+        );
+      }
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Không thể kiểm tra trạng thái giao dịch PayOS.');
+    } finally {
+      setVerifyingOrderId(null);
     }
   };
 
@@ -290,7 +395,10 @@ function OrdersPage() {
               <button
                 key={tab.key}
                 type="button"
-                onClick={() => setActiveTab(tab.key)}
+                onClick={() => {
+                  setActiveTab(tab.key);
+                  setCurrentPage(0);
+                }}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -352,8 +460,9 @@ function OrdersPage() {
             </Link>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            {filteredOrders.map((order) => {
+          <>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              {paginatedOrders.map((order) => {
               const statusMeta = ORDER_STATUS_META[order.status] || {
                 label: order.status,
                 bg: '#f1f5f9',
@@ -689,46 +798,139 @@ function OrdersPage() {
                       </div>
                     </div>
 
-                    {/* Footer Action: Hủy đơn chỉ khi PENDING */}
-                    {order.status === 'PENDING' && (
+                    {/* Footer Action: Thanh toán PayOS & Hủy đơn */}
+                    {(order.status === 'PENDING' ||
+                      (payment?.method === 'BANKING' &&
+                        payment?.status === 'PENDING' &&
+                        order.status !== 'CANCELLED' &&
+                        order.status !== 'RETURNED')) && (
                       <div
                         style={{
                           display: 'flex',
                           justifyContent: 'flex-end',
+                          flexWrap: 'wrap',
+                          gap: '10px',
                           marginTop: '16px',
                           paddingTop: '14px',
                           borderTop: '1px solid #f1f5f9',
                         }}
                       >
-                        <button
-                          type="button"
-                          onClick={() => setConfirmCancelOrder(order)}
-                          disabled={cancellingId === order.id}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            padding: '9px 18px',
-                            borderRadius: '999px',
-                            border: '1px solid #fecaca',
-                            background: '#fef2f2',
-                            color: '#dc2626',
-                            fontSize: '13px',
-                            fontWeight: 700,
-                          }}
-                        >
-                          <XCircle size={15} />
-                          <span>
-                            {cancellingId === order.id ? 'Đang hủy đơn...' : 'Hủy Đơn Hàng'}
-                          </span>
-                        </button>
+                        {payment?.method === 'BANKING' &&
+                          payment?.status === 'PENDING' &&
+                          order.status !== 'CANCELLED' &&
+                          order.status !== 'RETURNED' && (
+                            <>
+                              {payment?.transactionCode && /^\d+$/.test(payment.transactionCode) && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleVerifyPayOs(order)}
+                                  disabled={verifyingOrderId === order.id}
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                    padding: '9px 16px',
+                                    borderRadius: '999px',
+                                    border: '1px solid var(--border)',
+                                    background: '#ffffff',
+                                    color: 'var(--navy)',
+                                    fontSize: '13px',
+                                    fontWeight: 700,
+                                  }}
+                                >
+                                  <RefreshCw size={14} />
+                                  <span>
+                                    {verifyingOrderId === order.id
+                                      ? 'Đang kiểm tra...'
+                                      : 'Kiểm tra thanh toán'}
+                                  </span>
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() => handlePayWithPayOs(order)}
+                                disabled={payingOrderId === order.id}
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '6px',
+                                  padding: '9px 18px',
+                                  borderRadius: '999px',
+                                  border: 'none',
+                                  background: 'var(--emerald)',
+                                  color: '#ffffff',
+                                  fontSize: '13px',
+                                  fontWeight: 700,
+                                }}
+                              >
+                                <ExternalLink size={15} />
+                                <span>
+                                  {payingOrderId === order.id
+                                    ? 'Đang mở PayOS...'
+                                    : 'Thanh toán PayOS (VietQR)'}
+                                </span>
+                              </button>
+                            </>
+                          )}
+
+                        {order.status === 'PENDING' && (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmCancelOrder(order)}
+                            disabled={cancellingId === order.id}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                              padding: '9px 18px',
+                              borderRadius: '999px',
+                              border: '1px solid #fecaca',
+                              background: '#fef2f2',
+                              color: '#dc2626',
+                              fontSize: '13px',
+                              fontWeight: 700,
+                            }}
+                          >
+                            <XCircle size={15} />
+                            <span>
+                              {cancellingId === order.id ? 'Đang hủy đơn...' : 'Hủy Đơn Hàng'}
+                            </span>
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
                 </article>
               );
             })}
-          </div>
+            </div>
+
+            {totalPages > 1 && (
+              <div style={{ marginTop: '24px' }}>
+                <div
+                  style={{
+                    textAlign: 'center',
+                    fontSize: '13px',
+                    color: 'var(--slate)',
+                    marginBottom: '6px',
+                  }}
+                >
+                  Hiển thị {safePage * ORDERS_PER_PAGE + 1}–
+                  {Math.min((safePage + 1) * ORDERS_PER_PAGE, filteredOrders.length)} trong tổng số{' '}
+                  {filteredOrders.length} đơn hàng
+                </div>
+                <Pagination
+                  currentPage={safePage}
+                  totalPages={totalPages}
+                  onPageChange={(p) => {
+                    setCurrentPage(p);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                />
+              </div>
+            )}
+          </>
         )}
 
         {/* Modal xác nhận Hủy đơn */}

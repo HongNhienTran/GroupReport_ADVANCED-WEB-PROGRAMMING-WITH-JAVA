@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   Banknote,
@@ -22,6 +22,7 @@ import { formatCurrency, getCategoryImage } from '../utils/format';
 
 const SHIPPING_FEE_HCM = 25000;
 const SHIPPING_FEE_DEFAULT = 30000;
+const CHECKOUT_SELECTED_STORAGE_KEY = 'checkoutSelectedVariantIds';
 
 const ADDRESS_TYPE_LABELS = {
   HOME: 'Nhà riêng',
@@ -73,6 +74,7 @@ function computeVoucherPreviewDiscount(voucherData, subtotal) {
 function CheckoutPage() {
   const { isAuthenticated } = useAuth();
   const { cart, refreshCart } = useCart();
+  const location = useLocation();
   const navigate = useNavigate();
 
   const [loadingProfile, setLoadingProfile] = useState(true);
@@ -103,8 +105,40 @@ function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const items = cart?.items || [];
-  const subtotal = Number(cart?.subtotal || 0);
+  const selectedVariantIdsFromCart = useMemo(() => {
+    if (Array.isArray(location.state?.selectedVariantIds) && location.state.selectedVariantIds.length > 0) {
+      return location.state.selectedVariantIds;
+    }
+    try {
+      const saved = sessionStorage.getItem(CHECKOUT_SELECTED_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch {
+      // Ignore malformed storage
+    }
+    return null;
+  }, [location.state]);
+
+  const items = useMemo(() => {
+    const allItems = cart?.items || [];
+    if (!selectedVariantIdsFromCart) return allItems;
+    const matched = allItems.filter((item) => selectedVariantIdsFromCart.includes(item.variantId));
+    return matched.length > 0 ? matched : allItems;
+  }, [cart, selectedVariantIdsFromCart]);
+
+  const totalQuantity = useMemo(
+    () => items.reduce((sum, item) => sum + Number(item.quantity || 0), 0),
+    [items]
+  );
+
+  const subtotal = useMemo(
+    () => items.reduce((sum, item) => sum + Number(item.lineTotal || 0), 0),
+    [items]
+  );
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -266,6 +300,7 @@ function CheckoutPage() {
     let payload = {
       paymentMethod,
       note: note.trim() || undefined,
+      selectedVariantIds: items.map((item) => item.variantId),
     };
 
     const finalVoucher = (appliedVoucherCode || voucherInput).trim();
@@ -317,10 +352,37 @@ function CheckoutPage() {
     setSubmitting(true);
     try {
       const res = await orderApi.checkout(payload);
+      try {
+        sessionStorage.removeItem(CHECKOUT_SELECTED_STORAGE_KEY);
+      } catch {
+        // Ignore storage errors
+      }
       await refreshCart();
+
+      const createdOrder = res?.data;
+      if (paymentMethod === 'BANKING' && createdOrder?.id) {
+        try {
+          const payosRes = await orderApi.createPayOsLink(createdOrder.id);
+          if (payosRes?.data?.checkoutUrl) {
+            window.location.href = payosRes.data.checkoutUrl;
+            return;
+          }
+        } catch (payosErr) {
+          navigate('/orders', {
+            state: {
+              justCreatedOrderCode: createdOrder.orderCode,
+              payosWarning:
+                payosErr?.response?.data?.message ||
+                'Chưa thể mở cổng thanh toán PayOS lúc này. Bạn có thể bấm "Thanh toán PayOS" ngay trong danh sách đơn hàng.',
+            },
+          });
+          return;
+        }
+      }
+
       navigate('/orders', {
         state: {
-          justCreatedOrderCode: res?.data?.orderCode,
+          justCreatedOrderCode: createdOrder?.orderCode,
         },
       });
     } catch (err) {
@@ -768,9 +830,9 @@ function CheckoutPage() {
                       lineHeight: 1.6,
                     }}
                   >
-                    <strong>Thông tin chuyển khoản The Sweet Lab:</strong>
-                    <div>• Ngân hàng: Vietcombank — STK: <strong>1029384756</strong> — Chủ TK: <strong>THE SWEET LAB</strong></div>
-                    <div>• Nội dung chuyển khoản: <strong>Mã đơn hàng + Số điện thoại</strong> (hiển thị ngay sau khi đặt hàng).</div>
+                    <strong>Thanh toán trực tuyến qua cổng VietQR PayOS:</strong>
+                    <div>• Sau khi bấm <strong>Xác Nhận Đặt Hàng</strong>, hệ thống sẽ tự động chuyển bạn đến trang quét mã VietQR của <strong>PayOS</strong>.</div>
+                    <div>• Hỗ trợ tất cả ứng dụng ngân hàng tại Việt Nam và <strong>tự động xác nhận thanh toán</strong> ngay sau khi chuyển khoản thành công.</div>
                   </div>
                 )}
               </section>
@@ -822,7 +884,7 @@ function CheckoutPage() {
               }}
             >
               <h2 style={{ margin: '0 0 16px', fontSize: '18px', fontWeight: 800 }}>
-                Đơn Hàng ({cart?.totalQuantity || 0} sản phẩm)
+                Đơn Hàng ({totalQuantity} sản phẩm)
               </h2>
 
               <div
