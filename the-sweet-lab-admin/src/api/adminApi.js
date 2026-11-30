@@ -33,6 +33,8 @@ export const adminApi = {
   // Admin Reports [Bảo]
   getReportOverview: (params) => axiosClient.get('/admin/reports/overview', { params }),
   getTopProducts: (limit = 5) => axiosClient.get('/admin/reports/top-products', { params: { limit } }),
+  getProductsPerformance: (params) =>
+    axiosClient.get('/admin/reports/products-performance', { params }),
 
   // Cloudinary Media Upload
   uploadImage: (file, folder = 'the-sweet-lab/products') => {
