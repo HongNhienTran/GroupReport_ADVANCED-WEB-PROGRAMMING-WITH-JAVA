@@ -264,7 +264,7 @@ function OrdersManagePage() {
                         onClick={() => navigate(`/orders/${order.id}`)}
                       >
                         <Eye size={14} />
-                        <span>Xử lý</span>
+                        <span>{['DELIVERED', 'CANCELLED', 'RETURNED'].includes(order.status) ? 'Xem chi tiết' : 'Xử lý'}</span>
                       </button>
                     </td>
                   </tr>

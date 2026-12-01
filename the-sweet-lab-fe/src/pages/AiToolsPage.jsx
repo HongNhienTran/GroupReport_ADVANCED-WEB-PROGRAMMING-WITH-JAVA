@@ -75,9 +75,9 @@ function AiToolsPage() {
   const { isAuthenticated } = useAuth();
   const [mode, setMode] = useState('BMI_NUTRITION');
   const [form, setForm] = useState({
-    heightCm: 165,
-    weightKg: 58,
-    age: 24,
+    heightCm: '',
+    weightKg: '',
+    age: '',
     gender: 'FEMALE',
     activityLevel: 'MODERATE',
     goal: 'LOSE_WEIGHT',
@@ -261,6 +261,8 @@ function AiToolsPage() {
                         type="number"
                         min="50"
                         max="250"
+                        placeholder="VD: 165"
+                        required={mode === 'BMI_NUTRITION'}
                         value={form.heightCm}
                         onChange={(e) => handleFieldChange('heightCm', e.target.value)}
                       />
@@ -274,6 +276,8 @@ function AiToolsPage() {
                         min="20"
                         max="300"
                         step="0.5"
+                        placeholder="VD: 55"
+                        required={mode === 'BMI_NUTRITION'}
                         value={form.weightKg}
                         onChange={(e) => handleFieldChange('weightKg', e.target.value)}
                       />
@@ -286,6 +290,7 @@ function AiToolsPage() {
                         type="number"
                         min="10"
                         max="120"
+                        placeholder="VD: 24"
                         value={form.age}
                         onChange={(e) => handleFieldChange('age', e.target.value)}
                       />

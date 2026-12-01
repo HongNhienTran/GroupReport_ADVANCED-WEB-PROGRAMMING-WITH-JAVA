@@ -175,7 +175,7 @@ export default function VouchersManagePage() {
               </td>
               <td>{dateLabel(v.startDate)}<br />{dateLabel(v.endDate)}</td>
               <td>{v.usedCount} / {v.usageLimit}</td><td>{v.enabled && expired(v) ? statusNames.EXPIRED : statusNames[v.status]}</td>
-              <td>{expired(v) && <button className="btn-secondary" disabled={saving} onClick={() => openRenew(v)}>Gia hạn</button>}<button className="btn-secondary" onClick={() => navigate(`/vouchers/${v.id}`)}>Chi tiết</button><button className="icon-action-btn" aria-label={`Sửa ${v.code}`} disabled={saving} onClick={() => open(v)}><Pencil size={15} /></button>
+              <td>{expired(v) && <button className="btn-secondary" disabled={saving} onClick={() => openRenew(v)}>Gia hạn</button>}<button className="btn-secondary" onClick={() => navigate(`/vouchers/${v.id}`)}>Chi tiết</button><button className="icon-action-btn" aria-label={`Sửa ${v.code}`} disabled={saving || expired(v)} title={expired(v) ? 'Voucher đã hết hạn, không thể chỉnh sửa' : undefined} onClick={() => open(v)}><Pencil size={15} /></button>
                 <button type="button" className={v.enabled ? 'icon-action-btn danger' : 'icon-action-btn'} style={{ width: 'auto', padding: '0 10px', gap: 6, ...(v.enabled ? {} : { color: '#087f5b' }) }} title={v.enabled ? 'Vô hiệu hóa' : 'Kích hoạt lại'} aria-label={`${v.enabled ? 'Vô hiệu hóa' : 'Kích hoạt lại'} ${v.code}`} disabled={saving} onClick={() => toggle(v)}>{v.enabled ? <Ban size={15} /> : <Play size={15} />}{v.enabled ? 'Vô hiệu hóa' : 'Kích hoạt lại'}</button></td>
             </tr>)}</tbody>
           </table>
@@ -186,7 +186,7 @@ export default function VouchersManagePage() {
         <div className="panel-header"><h3 id="voucher-title">{viewing ? 'Chi tiết voucher' : form.id ? 'Cập nhật voucher' : 'Thêm voucher'}</h3>
           <button className="icon-action-btn" disabled={saving} aria-label="Đóng" onClick={closeForm}><X size={18} /></button></div>
         {error && <div className="error-banner" role="alert">{error}</div>}
-        <form onSubmit={save}><fieldset disabled={viewing || saving} style={{ display: "grid", gap: 12, border: 0 }}>
+        <form onSubmit={save}><fieldset disabled={viewing || saving || (Boolean(form.id) && expired(form))} style={{ display: "grid", gap: 12, border: 0 }}>
           {field('code', 'Mã voucher', { maxLength: 255 })}
           {field('title', 'Tên voucher', { maxLength: 255 })}
           <label className="form-group">Loại giảm
@@ -208,7 +208,9 @@ export default function VouchersManagePage() {
           {form.id && <p>Đã dùng: {form.usedCount}/{form.usageLimit} · {statusNames[form.status]}</p>}
           <div className="panel-header">
             <button type="button" className="btn-secondary" disabled={saving} onClick={closeForm}>Hủy</button>
-            {viewing ? <button type="button" className="btn-primary" onClick={() => navigate(`/vouchers/${form.id}/edit`)}>Chỉnh sửa</button> : <button className="btn-primary" disabled={saving}>{saving ? 'Đang lưu…' : 'Lưu voucher'}</button>}
+            {viewing
+              ? (!expired(form) && <button type="button" className="btn-primary" onClick={() => navigate(`/vouchers/${form.id}/edit`)}>Chỉnh sửa</button>)
+              : (!(Boolean(form.id) && expired(form)) && <button className="btn-primary" disabled={saving}>{saving ? 'Đang lưu…' : 'Lưu voucher'}</button>)}
           </div>
         </form>
       </div>}

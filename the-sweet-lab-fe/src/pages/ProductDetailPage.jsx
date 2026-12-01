@@ -3,6 +3,8 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowRight, ChevronRight, ShieldAlert, ShoppingCart, Star } from 'lucide-react';
 import { aiApi } from '../api/aiApi';
 import { catalogApi } from '../api/catalogApi';
+import { profileApi } from '../api/profileApi';
+import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import ProductCard from '../components/common/ProductCard';
 import WishlistButton from '../components/common/WishlistButton';
@@ -18,9 +20,11 @@ function ProductDetailPage() {
   const { slug } = useParams();
   const [params, setParams] = useSearchParams();
   const { live, sales, error: saleError, retry } = useActiveFlashSales();
+  const { isAuthenticated, user } = useAuth();
   const { addToCart } = useCart();
 
   const [product, setProduct] = useState(null);
+  const [userAllergens, setUserAllergens] = useState([]);
   const [quantity, setQuantity] = useState(1);
   const [addedMsg, setAddedMsg] = useState('');
   const [adding, setAdding] = useState(false);
@@ -93,6 +97,26 @@ function ProductDetailPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return () => { current = false; };
   }, [slug]);
+
+  useEffect(() => {
+    if (!isAuthenticated || user?.role !== 'CUSTOMER') {
+      setUserAllergens([]);
+      return;
+    }
+    let active = true;
+    profileApi
+      .getProfile()
+      .then((res) => {
+        if (!active) return;
+        setUserAllergens(res?.data?.nutritionProfile?.allergens || []);
+      })
+      .catch(() => {
+        if (active) setUserAllergens([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, user?.role]);
 
   if (loading) {
     return (
@@ -183,6 +207,37 @@ function ProductDetailPage() {
             </div>
 
             <h1 className="detail-title">{product.name}</h1>
+
+            {(() => {
+              const matchedAllergens = (product.allergens || []).filter((alg) =>
+                userAllergens.includes(alg)
+              );
+              if (matchedAllergens.length === 0) return null;
+              return (
+                <div
+                  role="alert"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                    padding: '10px 14px',
+                    borderRadius: '12px',
+                    background: '#fef2f2',
+                    border: '1px solid #fecaca',
+                    color: '#b91c1c',
+                    fontSize: '13.5px',
+                    fontWeight: 600,
+                    marginBottom: '12px',
+                  }}
+                >
+                  <ShieldAlert size={18} style={{ flexShrink: 0 }} />
+                  <span>
+                    Cảnh báo dị ứng: Sản phẩm chứa thành phần thuộc hồ sơ dị ứng của bạn (
+                    {matchedAllergens.join(', ')}).
+                  </span>
+                </div>
+              );
+            })()}
 
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginBottom: '12px', fontSize: '13.5px', fontWeight: 700, color: 'var(--navy)' }}>
               <Star size={15} fill="#FACC15" color="#FACC15" />

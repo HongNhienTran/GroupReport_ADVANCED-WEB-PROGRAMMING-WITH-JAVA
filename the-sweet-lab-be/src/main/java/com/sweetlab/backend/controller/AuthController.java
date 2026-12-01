@@ -22,6 +22,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
@@ -79,5 +81,19 @@ public class AuthController {
     public ResponseEntity<ApiResponse<Void>> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
         authService.resetPassword(request);
         return ResponseEntity.ok(ApiResponse.ok(null, "Password reset successful"));
+    }
+
+    @PostMapping("/verify-email")
+    @Operation(summary = "Xác nhận email và kích hoạt tài khoản")
+    public ResponseEntity<ApiResponse<Void>> verifyEmail(@RequestBody Map<String, String> body) {
+        authService.verifyEmail(body != null ? body.get("token") : null);
+        return ResponseEntity.ok(ApiResponse.ok(null, "Xác nhận email thành công! Bạn có thể đăng nhập ngay."));
+    }
+
+    @PostMapping("/resend-verification")
+    @Operation(summary = "Gửi lại email xác nhận kích hoạt tài khoản")
+    public ResponseEntity<ApiResponse<Void>> resendVerification(@Valid @RequestBody ForgotPasswordRequest request) {
+        authService.resendVerificationEmail(request.getEmail());
+        return ResponseEntity.ok(ApiResponse.ok(null, "Đã gửi lại email xác nhận tài khoản."));
     }
 }

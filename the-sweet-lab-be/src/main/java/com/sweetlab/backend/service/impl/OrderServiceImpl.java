@@ -4,8 +4,10 @@ import com.sweetlab.backend.dto.request.CheckoutRequest;
 import com.sweetlab.backend.dto.request.UpdateOrderStatusRequest;
 import com.sweetlab.backend.dto.request.UpdatePaymentStatusRequest;
 import com.sweetlab.backend.dto.request.UpdateShipmentRequest;
+import com.sweetlab.backend.dto.response.FlashSaleQuote;
 import com.sweetlab.backend.dto.response.OrderResponse;
 import com.sweetlab.backend.dto.response.PageResponse;
+import com.sweetlab.backend.dto.response.VoucherQuote;
 import com.sweetlab.backend.entity.*;
 import com.sweetlab.backend.enums.*;
 import com.sweetlab.backend.exception.BadRequestException;
@@ -14,9 +16,11 @@ import com.sweetlab.backend.exception.ResourceNotFoundException;
 import com.sweetlab.backend.exception.UnauthorizedException;
 import com.sweetlab.backend.mapper.OrderMapper;
 import com.sweetlab.backend.repository.*;
+import com.sweetlab.backend.service.FlashSaleService;
 import com.sweetlab.backend.service.OrderService;
 import com.sweetlab.backend.service.PaymentService;
 import com.sweetlab.backend.service.RealtimeEventService;
+import com.sweetlab.backend.service.VoucherService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
@@ -50,6 +54,8 @@ public class OrderServiceImpl implements OrderService {
     private final UserAddressRepository userAddressRepository;
     private final PaymentService paymentService;
     private final RealtimeEventService realtimeEventService;
+    private final FlashSaleService flashSaleService;
+    private final VoucherService voucherService;
     private final OrderMapper orderMapper;
 
     @Override
@@ -86,6 +92,8 @@ public class OrderServiceImpl implements OrderService {
         List<OrderItem> orderItems = new ArrayList<>();
         Map<Long, Product> purchasedProducts = new LinkedHashMap<>();
         BigDecimal subtotal = BigDecimal.ZERO;
+        Map<Long, FlashSaleQuote> flashQuotes = flashSaleService.cartQuotes(
+                itemsToCheckout.stream().map(ci -> ci.getProductVariant().getId()).toList());
 
         for (CartItem cartItem : itemsToCheckout) {
             if (cartItem.getQuantity() <= 0) {
@@ -111,10 +119,14 @@ public class OrderServiceImpl implements OrderService {
                 ));
             }
 
+            FlashSaleQuote flashQuote = flashQuotes != null ? flashQuotes.get(variantId) : null;
+            BigDecimal unitPrice = flashQuote != null
+                    ? flashSaleService.claimForCheckout(flashQuote.saleId(), variantId, cartItem.getQuantity())
+                    : variant.getPrice();
+
             variant.setStockQuantity(variant.getStockQuantity() - cartItem.getQuantity());
             variantRepository.save(variant);
 
-            BigDecimal unitPrice = variant.getPrice();
             BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(cartItem.getQuantity()));
             subtotal = subtotal.add(lineTotal);
 
@@ -132,10 +144,9 @@ public class OrderServiceImpl implements OrderService {
         Voucher appliedVoucher = null;
         BigDecimal discountAmount = BigDecimal.ZERO;
         if (request.getVoucherCode() != null && !request.getVoucherCode().isBlank()) {
-            appliedVoucher = resolveAndValidateVoucher(request.getVoucherCode(), subtotal);
-            discountAmount = calculateDiscountAmount(appliedVoucher, subtotal);
-            appliedVoucher.setUsedCount(appliedVoucher.getUsedCount() + 1);
-            voucherRepository.save(appliedVoucher);
+            VoucherQuote voucherQuote = voucherService.redeemForCheckout(request.getVoucherCode(), subtotal);
+            appliedVoucher = voucherRepository.findById(voucherQuote.voucherId()).orElse(null);
+            discountAmount = voucherQuote.discountAmount();
         }
 
         boolean isHcm = isHoChiMinhAddress(shippingSnapshot.fullAddress());
@@ -502,50 +513,6 @@ public class OrderServiceImpl implements OrderService {
         }
 
         return new ShippingSnapshot(recipientName, phone, addressText);
-    }
-
-    private Voucher resolveAndValidateVoucher(String rawCode, BigDecimal subtotal) {
-        String trimmed = rawCode.trim();
-        Voucher voucher = voucherRepository.findByCode(trimmed)
-                .or(() -> voucherRepository.findByCode(trimmed.toUpperCase(Locale.ROOT)))
-                .orElseThrow(() -> new BadRequestException("Mã giảm giá \"" + trimmed + "\" không tồn tại"));
-
-        LocalDateTime now = LocalDateTime.now();
-        if (voucher.getStartDate() != null && now.isBefore(voucher.getStartDate())) {
-            throw new BadRequestException("Mã giảm giá \"" + voucher.getCode() + "\" chưa đến thời gian áp dụng");
-        }
-        if (voucher.getEndDate() != null && now.isAfter(voucher.getEndDate())) {
-            throw new BadRequestException("Mã giảm giá \"" + voucher.getCode() + "\" đã hết hạn sử dụng");
-        }
-        if (voucher.getUsedCount() >= voucher.getUsageLimit()) {
-            throw new BadRequestException("Mã giảm giá \"" + voucher.getCode() + "\" đã hết lượt sử dụng");
-        }
-        if (voucher.getMinOrderAmount() != null && subtotal.compareTo(voucher.getMinOrderAmount()) < 0) {
-            throw new BadRequestException("Đơn hàng chưa đạt giá trị tối thiểu ("
-                    + voucher.getMinOrderAmount().stripTrailingZeros().toPlainString()
-                    + " VNĐ) để áp dụng mã \"" + voucher.getCode() + "\"");
-        }
-        return voucher;
-    }
-
-    private BigDecimal calculateDiscountAmount(Voucher voucher, BigDecimal subtotal) {
-        BigDecimal discount;
-        if (voucher.getDiscountType() == DiscountType.PERCENTAGE) {
-            discount = subtotal.multiply(voucher.getDiscountValue())
-                    .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-            if (voucher.getMaxDiscountAmount() != null
-                    && voucher.getMaxDiscountAmount().compareTo(BigDecimal.ZERO) > 0
-                    && discount.compareTo(voucher.getMaxDiscountAmount()) > 0) {
-                discount = voucher.getMaxDiscountAmount();
-            }
-        } else {
-            discount = voucher.getDiscountValue();
-        }
-
-        if (discount == null || discount.compareTo(BigDecimal.ZERO) < 0) {
-            return BigDecimal.ZERO;
-        }
-        return discount.min(subtotal);
     }
 
     private void validateOrderStatusTransition(OrderStatus current, OrderStatus target) {

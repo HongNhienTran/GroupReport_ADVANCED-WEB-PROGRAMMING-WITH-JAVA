@@ -33,13 +33,17 @@ function RegisterPage() {
 
     setSubmitting(true);
     try {
-      await register({
+      const authData = await register({
         fullName: form.fullName.trim(),
         email: form.email.trim(),
         phone: form.phone.trim(),
         password: form.password,
       });
-      navigate('/');
+      if (authData?.accessToken) {
+        navigate('/');
+      } else {
+        navigate(`/verify-email?email=${encodeURIComponent(form.email.trim())}`);
+      }
     } catch (err) {
       const apiErrors = err.response?.data?.errors;
       const firstFieldError = apiErrors ? Object.values(apiErrors)[0] : null;

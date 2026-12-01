@@ -104,25 +104,22 @@ class AuthServiceTest {
         when(passwordEncoder.encode("SweetLab@2026")).thenReturn("encoded-password");
         when(accountRepository.save(any(Account.class))).thenReturn(activeAccount);
         when(userRepository.save(any(User.class))).thenReturn(sampleUser);
-        when(jwtService.generateToken(anyMap(), any(CustomUserDetails.class))).thenReturn("mock-jwt-token");
-        when(jwtService.getExpirationMs()).thenReturn(86400000L);
-        when(jwtService.getRefreshExpirationMs()).thenReturn(604800000L);
         when(authMapper.toUserSummary(activeAccount, sampleUser)).thenReturn(
                 AuthResponse.UserSummary.builder()
                         .accountId(2L)
                         .userId(2L)
                         .email("minhanh.nguyen@gmail.com")
                         .role(UserRole.CUSTOMER)
-                        .status(AccountStatus.ACTIVE)
+                        .status(AccountStatus.PENDING_VERIFICATION)
                         .build()
         );
 
         AuthResponse response = authService.register(req);
 
-        assertThat(response.getAccessToken()).isEqualTo("mock-jwt-token");
-        assertThat(response.getRefreshToken()).isNotBlank();
+        assertThat(response.getAccessToken()).isNull();
         assertThat(response.getTokenType()).isEqualTo("Bearer");
         assertThat(response.getUser().getEmail()).isEqualTo("minhanh.nguyen@gmail.com");
+        assertThat(response.getUser().getStatus()).isEqualTo(AccountStatus.PENDING_VERIFICATION);
 
         verify(cartRepository).save(any(Cart.class));
         verify(authTokenRepository).save(any(AuthToken.class));

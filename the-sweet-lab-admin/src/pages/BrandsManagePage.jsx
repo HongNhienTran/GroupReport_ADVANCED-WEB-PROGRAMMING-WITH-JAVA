@@ -14,7 +14,6 @@ import {
   ExternalLink,
   Filter,
   Globe,
-  Layers,
   Package,
   Pencil,
   Plus,
@@ -22,7 +21,6 @@ import {
   RotateCcw,
   Search,
   ShoppingCart,
-  Sparkles,
   Trash2,
   Upload,
   X,
@@ -99,6 +97,7 @@ function BrandsManagePage() {
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [pageError, setPageError] = useState('');
 
   // Modal Phân tích chi tiết nhãn hàng (Brand Analytics Detail)
   const [selectedBrandAnalytics, setSelectedBrandAnalytics] = useState(null);
@@ -192,8 +191,9 @@ function BrandsManagePage() {
   };
 
   const handleDelete = async (brand) => {
+    setPageError('');
     if (brand.totalProducts > 0) {
-      alert(`⚠️ Không thể xóa nhãn hàng "${brand.name}" vì đang có ${brand.totalProducts} sản phẩm liên kết.`);
+      setPageError(`Không thể xóa nhãn hàng "${brand.name}" vì đang có ${brand.totalProducts} sản phẩm liên kết.`);
       return;
     }
     if (!window.confirm(`Xác nhận xóa nhãn hàng "${brand.name}" khỏi hệ thống?`)) return;
@@ -201,12 +201,13 @@ function BrandsManagePage() {
       await adminApi.deleteBrand(brand.id);
       loadBrandPerformance(range);
     } catch (err) {
-      alert(err.response?.data?.message || 'Không thể xóa nhãn hàng');
+      setPageError(err.response?.data?.message || 'Không thể xóa nhãn hàng');
     }
   };
 
   // Mở modal phân tích chi tiết sản phẩm thuộc nhãn hàng
   const handleOpenAnalytics = async (brandId) => {
+    setPageError('');
     setAnalyticsLoading(true);
     setModalSearch('');
     setModalSortBy('revenue');
@@ -218,7 +219,7 @@ function BrandsManagePage() {
       const res = await adminApi.getBrandDetailAnalytics(brandId, params);
       setSelectedBrandAnalytics(res.data);
     } catch (err) {
-      alert(err.response?.data?.message || 'Không thể tải phân tích chi tiết nhãn hàng');
+      setPageError(err.response?.data?.message || 'Không thể tải phân tích chi tiết nhãn hàng');
     } finally {
       setAnalyticsLoading(false);
     }
@@ -310,8 +311,9 @@ function BrandsManagePage() {
 
   // Xuất file CSV báo cáo nhãn hàng
   const handleExportCsv = () => {
+    setPageError('');
     if (filteredBrands.length === 0) {
-      alert('Không có dữ liệu để xuất file CSV');
+      setPageError('Không có dữ liệu để xuất file CSV');
       return;
     }
     const headers = [
@@ -355,8 +357,9 @@ function BrandsManagePage() {
 
   // Xuất file CSV cho các sản phẩm của riêng nhãn hàng trong modal
   const handleExportBrandProductsCsv = () => {
+    setPageError('');
     if (!selectedBrandAnalytics || !selectedBrandAnalytics.products?.length) {
-      alert('Không có dữ liệu sản phẩm để xuất');
+      setPageError('Không có dữ liệu sản phẩm để xuất');
       return;
     }
     const headers = [
@@ -415,6 +418,11 @@ function BrandsManagePage() {
 
   return (
     <AdminLayout title="Quản lý & Hiệu quả Nhãn hàng">
+      {pageError && (
+        <div className="error-banner" style={{ marginBottom: '14px' }}>
+          {pageError}
+        </div>
+      )}
       {/* 4 Thẻ KPI Tương tác - Bấm để kích hoạt lọc & sắp xếp nhanh */}
       <div
         className="stats-grid"

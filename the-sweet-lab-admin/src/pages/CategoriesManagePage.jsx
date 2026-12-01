@@ -12,6 +12,7 @@ function CategoriesManagePage() {
   const [form, setForm] = useState(EMPTY_CATEGORY);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [pageError, setPageError] = useState('');
 
   const loadCategories = async () => {
     setLoading(true);
@@ -53,12 +54,17 @@ function CategoriesManagePage() {
       await adminApi.deleteCategory(cat.id);
       loadCategories();
     } catch (err) {
-      alert(err.response?.data?.message || 'Không thể xóa danh mục đang có sản phẩm');
+      setPageError(err.response?.data?.message || 'Không thể xóa danh mục đang có sản phẩm');
     }
   };
 
   return (
     <AdminLayout title="Quản lý danh mục">
+      {pageError && (
+        <div className="error-banner" style={{ marginBottom: '14px' }}>
+          {pageError}
+        </div>
+      )}
       <div className="panel-card">
         <div className="panel-header">
           <h2>Danh mục sản phẩm ({categories.length})</h2>

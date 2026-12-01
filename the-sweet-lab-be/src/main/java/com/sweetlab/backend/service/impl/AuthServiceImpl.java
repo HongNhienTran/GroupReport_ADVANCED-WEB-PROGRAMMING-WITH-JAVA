@@ -68,7 +68,7 @@ public class AuthServiceImpl implements AuthService {
                 .phone(request.getPhone().trim())
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
                 .role(UserRole.CUSTOMER)
-                .status(AccountStatus.ACTIVE)
+                .status(AccountStatus.PENDING_VERIFICATION)
                 .build();
         account = accountRepository.save(account);
 
@@ -83,13 +83,34 @@ public class AuthServiceImpl implements AuthService {
                 .build();
         cartRepository.save(cart);
 
-        return issueAuthTokens(account, user);
+        AuthToken verificationToken = AuthToken.builder()
+                .account(account)
+                .type(TokenType.EMAIL_VERIFICATION)
+                .tokenValue(UUID.randomUUID().toString())
+                .expiredAt(LocalDateTime.now().plusHours(24))
+                .isUsed(false)
+                .build();
+        authTokenRepository.save(verificationToken);
+
+        if (emailService != null) {
+            emailService.sendVerificationEmail(account.getEmail(), verificationToken.getTokenValue());
+        }
+
+        return AuthResponse.builder()
+                .tokenType("Bearer")
+                .expiresInMs(0L)
+                .user(authMapper.toUserSummary(account, user))
+                .build();
     }
 
     @Override
     @Transactional
     public AuthResponse login(LoginRequest request) {
         String email = request.getEmail().trim().toLowerCase();
+        Account pendingCheck = accountRepository.findByEmail(email).orElse(null);
+        if (pendingCheck != null && pendingCheck.getStatus() == AccountStatus.PENDING_VERIFICATION) {
+            throw new UnauthorizedException("Tài khoản chưa xác nhận email. Vui lòng kiểm tra hộp thư để kích hoạt.");
+        }
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(email, request.getPassword())
         );
@@ -192,6 +213,56 @@ public class AuthServiceImpl implements AuthService {
 
         storedToken.setUsed(true);
         authTokenRepository.save(storedToken);
+    }
+
+    @Override
+    @Transactional
+    public void verifyEmail(String token) {
+        if (token == null || token.isBlank()) {
+            throw new BadRequestException("Mã xác nhận email không được để trống");
+        }
+        AuthToken storedToken = authTokenRepository
+                .findByTokenValueAndType(token.trim(), TokenType.EMAIL_VERIFICATION)
+                .orElseThrow(() -> new BadRequestException("Mã xác nhận email không hợp lệ"));
+
+        if (storedToken.isUsed() || storedToken.getExpiredAt().isBefore(LocalDateTime.now())) {
+            throw new BadRequestException("Mã xác nhận email đã hết hạn hoặc đã được sử dụng");
+        }
+
+        Account account = storedToken.getAccount();
+        account.setStatus(AccountStatus.ACTIVE);
+        accountRepository.save(account);
+
+        storedToken.setUsed(true);
+        authTokenRepository.save(storedToken);
+    }
+
+    @Override
+    @Transactional
+    public void resendVerificationEmail(String rawEmail) {
+        String email = rawEmail.trim().toLowerCase();
+        Account account = accountRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản với email: " + email));
+
+        if (account.getStatus() == AccountStatus.ACTIVE) {
+            throw new BadRequestException("Tài khoản này đã được kích hoạt trước đó");
+        }
+        if (account.getStatus() == AccountStatus.BLOCKED) {
+            throw new ForbiddenException("Tài khoản đã bị khóa");
+        }
+
+        AuthToken verificationToken = AuthToken.builder()
+                .account(account)
+                .type(TokenType.EMAIL_VERIFICATION)
+                .tokenValue(UUID.randomUUID().toString())
+                .expiredAt(LocalDateTime.now().plusHours(24))
+                .isUsed(false)
+                .build();
+        authTokenRepository.save(verificationToken);
+
+        if (emailService != null) {
+            emailService.sendVerificationEmail(email, verificationToken.getTokenValue());
+        }
     }
 
     private AuthResponse issueAuthTokens(Account account, User user) {

@@ -31,9 +31,9 @@ function ProfilePage() {
   });
 
   const [nutritionForm, setNutritionForm] = useState({
-    heightCm: 165,
-    weightKg: 55,
-    activityLevel: 'MODERATE',
+    heightCm: '',
+    weightKg: '',
+    activityLevel: '',
     allergens: [],
   });
 
@@ -65,10 +65,17 @@ function ProfilePage() {
     });
     if (data.nutritionProfile) {
       setNutritionForm({
-        heightCm: data.nutritionProfile.heightCm || 165,
-        weightKg: data.nutritionProfile.weightKg || 55,
-        activityLevel: data.nutritionProfile.activityLevel || 'MODERATE',
+        heightCm: data.nutritionProfile.heightCm ?? '',
+        weightKg: data.nutritionProfile.weightKg ?? '',
+        activityLevel: data.nutritionProfile.activityLevel || '',
         allergens: data.nutritionProfile.allergens || [],
+      });
+    } else {
+      setNutritionForm({
+        heightCm: '',
+        weightKg: '',
+        activityLevel: '',
+        allergens: [],
       });
     }
   };
@@ -389,6 +396,7 @@ function ProfilePage() {
                         <input
                           type="number"
                           step="0.1"
+                          placeholder="Nhập chiều cao (cm)"
                           value={nutritionForm.heightCm}
                           onChange={(e) => setNutritionForm({ ...nutritionForm, heightCm: e.target.value })}
                           required
@@ -401,6 +409,7 @@ function ProfilePage() {
                         <input
                           type="number"
                           step="0.1"
+                          placeholder="Nhập cân nặng (kg)"
                           value={nutritionForm.weightKg}
                           onChange={(e) => setNutritionForm({ ...nutritionForm, weightKg: e.target.value })}
                           required
@@ -415,8 +424,10 @@ function ProfilePage() {
                       <select
                         value={nutritionForm.activityLevel}
                         onChange={(e) => setNutritionForm({ ...nutritionForm, activityLevel: e.target.value })}
+                        required
                         style={{ width: '100%', border: 'none', outline: 'none', fontFamily: 'inherit', fontSize: '14px' }}
                       >
+                        <option value="">-- Chọn mức độ vận động --</option>
                         {Object.entries(ACTIVITY_LABELS).map(([k, v]) => (
                           <option key={k} value={k}>
                             {v}

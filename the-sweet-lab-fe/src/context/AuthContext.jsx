@@ -31,7 +31,9 @@ export function AuthProvider({ children }) {
 
   const register = async (payload) => {
     const res = await authApi.register(payload);
-    saveAuthSession(res.data);
+    if (res.data?.accessToken) {
+      saveAuthSession(res.data);
+    }
     return res.data;
   };
 

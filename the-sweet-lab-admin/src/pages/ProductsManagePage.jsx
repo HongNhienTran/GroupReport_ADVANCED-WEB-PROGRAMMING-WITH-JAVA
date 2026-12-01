@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  ArrowUpDown,
   BarChart2,
   CircleDollarSign,
   Download,
@@ -13,7 +12,6 @@ import {
   Pencil,
   Plus,
   RefreshCw,
-  Search,
 } from 'lucide-react';
 import { adminApi } from '../api/adminApi';
 import AdminLayout from '../layouts/AdminLayout';
@@ -67,6 +65,7 @@ function ProductsManagePage() {
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState(null);
+  const [pageError, setPageError] = useState('');
 
   // ================= TAB 2: BẢNG XẾP HẠNG & HIỆU SUẤT =================
   const [rankings, setRankings] = useState([]);
@@ -155,11 +154,12 @@ function ProductsManagePage() {
     if (!window.confirm(confirmMessage)) return;
 
     setUpdatingId(product.id);
+    setPageError('');
     try {
       await adminApi.updateProductStatus(product.id, nextStatus);
       await loadProducts();
     } catch (err) {
-      alert(err.response?.data?.message || 'Không thể cập nhật trạng thái sản phẩm');
+      setPageError(err.response?.data?.message || 'Không thể cập nhật trạng thái sản phẩm');
     } finally {
       setUpdatingId(null);
     }
@@ -167,8 +167,9 @@ function ProductsManagePage() {
 
   // Xuất file CSV cho bảng xếp hạng hiệu suất
   const handleExportCsv = () => {
+    setPageError('');
     if (rankings.length === 0) {
-      alert('Không có dữ liệu để xuất file CSV');
+      setPageError('Không có dữ liệu để xuất file CSV');
       return;
     }
     const headers = [
@@ -212,6 +213,11 @@ function ProductsManagePage() {
 
   return (
     <AdminLayout title="Quản lý & Hiệu suất sản phẩm">
+      {pageError && (
+        <div className="error-banner" style={{ marginBottom: '14px' }}>
+          {pageError}
+        </div>
+      )}
       {/* Top Header Tabs */}
       <div
         style={{

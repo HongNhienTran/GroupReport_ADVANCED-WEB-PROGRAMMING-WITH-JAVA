@@ -48,4 +48,59 @@ public class EmailService {
         mailSender.send(message);
         log.info("Đã gửi email đặt lại mật khẩu tới {}", toEmail);
     }
+
+    public void sendVerificationEmail(String toEmail, String token) {
+        if (mailSender == null || !StringUtils.hasText(fromEmail)) {
+            log.warn("SMTP chưa cấu hình (MAIL_USERNAME/MAIL_PASSWORD trống). Bỏ qua gửi email xác nhận tài khoản tới {}", toEmail);
+            return;
+        }
+
+        String verifyLink = frontendUrl + "/verify-email?token=" + token;
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(fromEmail);
+        message.setTo(toEmail);
+        message.setSubject("[The Sweet Lab] Xác nhận email kích hoạt tài khoản");
+        message.setText("""
+                Xin chào,
+
+                Cảm ơn bạn đã đăng ký tài khoản tại The Sweet Lab!
+                Vui lòng nhấn vào liên kết sau để xác nhận email và kích hoạt tài khoản (hiệu lực 24 giờ):
+                %s
+
+                Hoặc nhập mã xác nhận sau vào trang Kích hoạt tài khoản:
+                %s
+
+                Trân trọng,
+                The Sweet Lab
+                """.formatted(verifyLink, token));
+
+        mailSender.send(message);
+        log.info("Đã gửi email xác nhận tài khoản tới {}", toEmail);
+    }
+
+    public void sendFounderContactEmail(String senderName, String senderEmail, String subject, String content) {
+        if (mailSender == null || !StringUtils.hasText(fromEmail)) {
+            log.warn("SMTP chưa cấu hình (MAIL_USERNAME/MAIL_PASSWORD trống). Bỏ qua gửi email liên hệ từ {}", senderEmail);
+            return;
+        }
+
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(fromEmail);
+        message.setTo(fromEmail);
+        message.setReplyTo(senderEmail);
+        message.setSubject("[The Sweet Lab - Liên hệ] " + subject);
+        message.setText("""
+                Tin nhắn mới từ trang Giới thiệu The Sweet Lab:
+
+                Người gửi: %s
+                Email phản hồi: %s
+                Tiêu đề: %s
+
+                Nội dung:
+                %s
+                """.formatted(senderName, senderEmail, subject, content));
+
+        mailSender.send(message);
+        log.info("Đã gửi email liên hệ nhà sáng lập từ {}", senderEmail);
+    }
 }

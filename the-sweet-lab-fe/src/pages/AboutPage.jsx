@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CheckCircle2, Clock, Mail, Send, User } from 'lucide-react';
+import axiosClient from '../api/axiosClient';
 import MainLayout from '../layouts/MainLayout';
 import '../styles/about.css';
 
@@ -12,23 +13,37 @@ function AboutPage() {
     subject: '',
     message: '',
   });
+  const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const handleChange = (field, value) => {
     setSent(false);
+    setErrorMsg('');
     setForm((prev) => ({ ...prev, [field]: value }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const subject = encodeURIComponent(
-      form.subject.trim() || `[The Sweet Lab] Tin nhắn từ ${form.name.trim() || 'Khách hàng'}`
-    );
-    const body = encodeURIComponent(
-      `Họ tên: ${form.name.trim()}\nEmail phản hồi: ${form.email.trim()}\n\nNội dung:\n${form.message.trim()}`
-    );
-    window.location.href = `mailto:${FOUNDER_EMAIL}?subject=${subject}&body=${body}`;
-    setSent(true);
+    setErrorMsg('');
+    setSent(false);
+    setSubmitting(true);
+    try {
+      await axiosClient.post('/contacts', {
+        name: form.name.trim(),
+        email: form.email.trim(),
+        subject: form.subject.trim(),
+        message: form.message.trim(),
+      });
+      setSent(true);
+      setForm({ name: '', email: '', subject: '', message: '' });
+    } catch (err) {
+      setErrorMsg(
+        err.response?.data?.message || 'Không thể gửi tin nhắn lúc này. Vui lòng thử lại sau.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -133,18 +148,33 @@ function AboutPage() {
                   />
                 </div>
 
+                {errorMsg && (
+                  <div
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: '10px',
+                      background: '#fef2f2',
+                      border: '1px solid #fecaca',
+                      color: '#b91c1c',
+                      fontSize: '13px',
+                    }}
+                  >
+                    {errorMsg}
+                  </div>
+                )}
+
                 {sent && (
                   <div className="about-success-box">
                     <CheckCircle2 size={18} />
                     <span>
-                      Đã mở ứng dụng email để gửi tin nhắn đến {FOUNDER_EMAIL}.
+                      Đã gửi tin nhắn thành công tới {FOUNDER_EMAIL}! Cảm ơn bạn đã liên hệ.
                     </span>
                   </div>
                 )}
 
-                <button type="submit" className="about-submit-btn">
+                <button type="submit" className="about-submit-btn" disabled={submitting}>
                   <Send size={16} />
-                  Gửi tin nhắn
+                  <span>{submitting ? 'Đang gửi...' : 'Gửi tin nhắn'}</span>
                 </button>
               </form>
             </div>
