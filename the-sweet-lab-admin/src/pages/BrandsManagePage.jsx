@@ -2,17 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
-  ArrowRight,
-  ArrowUpDown,
   BarChart2,
   Building2,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   CircleDollarSign,
   Download,
   ExternalLink,
-  Filter,
   Globe,
   Package,
   Pencil,
@@ -101,7 +97,6 @@ function BrandsManagePage() {
 
   // Modal Phân tích chi tiết nhãn hàng (Brand Analytics Detail)
   const [selectedBrandAnalytics, setSelectedBrandAnalytics] = useState(null);
-  const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [modalSearch, setModalSearch] = useState('');
   const [modalSortBy, setModalSortBy] = useState('revenue'); // 'revenue' | 'sold' | 'stock'
 
@@ -208,7 +203,6 @@ function BrandsManagePage() {
   // Mở modal phân tích chi tiết sản phẩm thuộc nhãn hàng
   const handleOpenAnalytics = async (brandId) => {
     setPageError('');
-    setAnalyticsLoading(true);
     setModalSearch('');
     setModalSortBy('revenue');
     try {
@@ -220,8 +214,6 @@ function BrandsManagePage() {
       setSelectedBrandAnalytics(res.data);
     } catch (err) {
       setPageError(err.response?.data?.message || 'Không thể tải phân tích chi tiết nhãn hàng');
-    } finally {
-      setAnalyticsLoading(false);
     }
   };
 

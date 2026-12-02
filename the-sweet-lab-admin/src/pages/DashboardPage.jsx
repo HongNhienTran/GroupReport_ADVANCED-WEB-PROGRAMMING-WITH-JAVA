@@ -7,7 +7,6 @@ import {
   BarChart3,
   CircleDollarSign,
   Flame,
-  Layers,
   Package,
   PieChart,
   Receipt,

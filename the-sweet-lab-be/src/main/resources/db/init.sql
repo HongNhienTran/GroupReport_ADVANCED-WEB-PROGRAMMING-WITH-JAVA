@@ -1,13 +1,403 @@
 -- =============================================================================
--- THE SWEET LAB - INITIAL SEED DATA SCRIPT (MariaDB 3306)
--- Lưu ý: Vui lòng kiểm tra kỹ trước khi chạy import thủ công vào database.
+-- THE SWEET LAB - COMPLETE DATABASE INIT SCRIPT (MariaDB)
+-- Tạo mới toàn bộ cấu trúc bảng (Schema) và dữ liệu mẫu ban đầu (Seed Data).
+-- Chỉ cần chạy duy nhất file này trên MariaDB.
 -- Mật khẩu mặc định cho 5 tài khoản mẫu (BCrypt): SweetLab@2026
 -- =============================================================================
 
+CREATE DATABASE IF NOT EXISTS the_sweet_lab CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE the_sweet_lab;
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
+-- =============================================================================
+-- PART 1: SCHEMA (CREATE TABLES)
+-- =============================================================================
+/*M!999999\- enable the sandbox mode */ 
+
+/*M!100616 SET @OLD_NOTE_VERBOSITY=@@NOTE_VERBOSITY, NOTE_VERBOSITY=0 */;
+DROP TABLE IF EXISTS `accounts`;
+CREATE TABLE `accounts` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `email` varchar(255) NOT NULL,
+  `last_login_at` datetime(6) DEFAULT NULL,
+  `password_hash` varchar(255) NOT NULL,
+  `phone` varchar(255) DEFAULT NULL,
+  `role` enum('ADMIN','CUSTOMER') NOT NULL,
+  `status` enum('ACTIVE','BLOCKED','PENDING_VERIFICATION') NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `UKn7ihswpy07ci568w34q0oi8he` (`email`),
+  UNIQUE KEY `UK8rrji25uac5w2w1aslevt39a2` (`phone`)
+) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `ai_chat_messages`;
+CREATE TABLE `ai_chat_messages` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `content` text NOT NULL,
+  `created_at` datetime(6) NOT NULL,
+  `sender_type` enum('ASSISTANT','SYSTEM','USER') NOT NULL,
+  `session_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `FKncfaarj6gwd37j1fi98bmpmcl` (`session_id`),
+  CONSTRAINT `FKncfaarj6gwd37j1fi98bmpmcl` FOREIGN KEY (`session_id`) REFERENCES `ai_chat_sessions` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `ai_chat_sessions`;
+CREATE TABLE `ai_chat_sessions` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `last_message_at` datetime(6) DEFAULT NULL,
+  `started_at` datetime(6) NOT NULL,
+  `status` enum('ACTIVE','CLOSED') NOT NULL,
+  `user_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `FK6mxk23rx514hrkne46l8bblp4` (`user_id`),
+  CONSTRAINT `FK6mxk23rx514hrkne46l8bblp4` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `auth_tokens`;
+CREATE TABLE `auth_tokens` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `expired_at` datetime(6) NOT NULL,
+  `is_used` bit(1) NOT NULL,
+  `token_value` varchar(255) NOT NULL,
+  `type` enum('EMAIL_VERIFICATION','OTP','PASSWORD_RESET','REFRESH_TOKEN') NOT NULL,
+  `account_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `UK8kpfhcukdlhlva4ltr63pw74u` (`token_value`),
+  KEY `FKoxqalu1rhvcu7nad7x91gj549` (`account_id`),
+  CONSTRAINT `FKoxqalu1rhvcu7nad7x91gj549` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=18 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `brands`;
+CREATE TABLE `brands` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `country` varchar(255) DEFAULT NULL,
+  `logo_url` varchar(255) DEFAULT NULL,
+  `name` varchar(255) NOT NULL,
+  `slug` varchar(255) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `UKpnhnc9urm6fro7oseu9vka70q` (`slug`)
+) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `cart_items`;
+CREATE TABLE `cart_items` (
+  `quantity` int(11) NOT NULL,
+  `cart_id` bigint(20) NOT NULL,
+  `product_variant_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`cart_id`,`product_variant_id`),
+  KEY `FKn1s4l7h0vm4o259wpu7ft0y2y` (`product_variant_id`),
+  CONSTRAINT `FKn1s4l7h0vm4o259wpu7ft0y2y` FOREIGN KEY (`product_variant_id`) REFERENCES `product_variants` (`id`),
+  CONSTRAINT `FKpcttvuq4mxppo8sxggjtn5i2c` FOREIGN KEY (`cart_id`) REFERENCES `carts` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `carts`;
+CREATE TABLE `carts` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `user_id` bigint(20) NOT NULL,
+  `guest_session_id` varchar(100) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `UK64t7ox312pqal3p7fg9o503c2` (`user_id`),
+  UNIQUE KEY `UKrootxuwugfxxs9m5oiq9e4q64` (`guest_session_id`),
+  CONSTRAINT `FKb5o626f86h46m4s7ms6ginnop` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `categories`;
+CREATE TABLE `categories` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `description` text DEFAULT NULL,
+  `name` varchar(255) NOT NULL,
+  `slug` varchar(255) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `UKoul14ho7bctbefv8jywp5v3i2` (`slug`)
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `flash_sale_items`;
+CREATE TABLE `flash_sale_items` (
+  `display_order` int(11) NOT NULL,
+  `flash_sale_price` decimal(15,2) NOT NULL,
+  `quantity_limit` int(11) NOT NULL,
+  `sold_quantity` int(11) NOT NULL,
+  `flash_sale_id` bigint(20) NOT NULL,
+  `product_variant_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`flash_sale_id`,`product_variant_id`),
+  KEY `FK5sli396sgnmthyn2y7cih57fn` (`product_variant_id`),
+  CONSTRAINT `FK5sli396sgnmthyn2y7cih57fn` FOREIGN KEY (`product_variant_id`) REFERENCES `product_variants` (`id`),
+  CONSTRAINT `FKmr5agn0eu29xqqog30yspa3e3` FOREIGN KEY (`flash_sale_id`) REFERENCES `flash_sales` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `flash_sales`;
+CREATE TABLE `flash_sales` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `end_time` datetime(6) NOT NULL,
+  `start_time` datetime(6) NOT NULL,
+  `status` enum('ACTIVE','CANCELLED','ENDED','UPCOMING') NOT NULL,
+  `title` varchar(255) NOT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `nutrition_facts`;
+CREATE TABLE `nutrition_facts` (
+  `product_id` bigint(20) NOT NULL,
+  `calories` double NOT NULL,
+  `carb_g` double DEFAULT NULL,
+  `fat_g` double DEFAULT NULL,
+  `fiber_g` double DEFAULT NULL,
+  `per_amount_g` double NOT NULL,
+  `protein_g` double DEFAULT NULL,
+  `sodium_mg` double DEFAULT NULL,
+  `sugar_g` double DEFAULT NULL,
+  PRIMARY KEY (`product_id`),
+  CONSTRAINT `FK60dxwu1kp91prwq59g2x63v77` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `nutrition_profile_allergens`;
+CREATE TABLE `nutrition_profile_allergens` (
+  `nutrition_profile_id` bigint(20) NOT NULL,
+  `allergen` enum('EGG','GLUTEN','MILK','PEANUT','SESAME','SOY','SULFITE','TREE_NUT') NOT NULL,
+  PRIMARY KEY (`nutrition_profile_id`,`allergen`),
+  CONSTRAINT `FKcvwflxbciql753dy90595xsrf` FOREIGN KEY (`nutrition_profile_id`) REFERENCES `nutrition_profiles` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `nutrition_profiles`;
+CREATE TABLE `nutrition_profiles` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `activity_level` enum('EXTRA_ACTIVE','LIGHT','MODERATE','SEDENTARY','VERY_ACTIVE') NOT NULL,
+  `height_cm` double NOT NULL,
+  `weight_kg` double NOT NULL,
+  `user_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `UK8joo8l6qa0ly9huddx3jkp254` (`user_id`),
+  CONSTRAINT `FK1dydq5mj4loaovuejgugaqcdx` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `nutrition_tags`;
+CREATE TABLE `nutrition_tags` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `description` varchar(255) DEFAULT NULL,
+  `name` varchar(255) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `UKn9q62w0pn18njpfbsksdoee9s` (`name`)
+) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `order_items`;
+CREATE TABLE `order_items` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `product_name` varchar(255) NOT NULL,
+  `quantity` int(11) NOT NULL,
+  `unit_price` decimal(15,2) NOT NULL,
+  `variant_name` varchar(255) NOT NULL,
+  `order_id` bigint(20) NOT NULL,
+  `product_variant_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `FKbioxgbv59vetrxe0ejfubep1w` (`order_id`),
+  KEY `FKltmtlue0wixrg1cf0xo7x0l4d` (`product_variant_id`),
+  CONSTRAINT `FKbioxgbv59vetrxe0ejfubep1w` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`),
+  CONSTRAINT `FKltmtlue0wixrg1cf0xo7x0l4d` FOREIGN KEY (`product_variant_id`) REFERENCES `product_variants` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `orders`;
+CREATE TABLE `orders` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `discount_amount` decimal(15,2) NOT NULL,
+  `note` text DEFAULT NULL,
+  `order_code` varchar(255) NOT NULL,
+  `shipping_address` varchar(255) NOT NULL,
+  `shipping_fee` decimal(15,2) NOT NULL,
+  `shipping_phone` varchar(255) NOT NULL,
+  `shipping_recipient_name` varchar(255) NOT NULL,
+  `status` enum('CANCELLED','CONFIRMED','DELIVERED','PENDING','RETURNED','SHIPPING') NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `user_id` bigint(20) NOT NULL,
+  `voucher_id` bigint(20) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `UKdhk2umg8ijjkg4njg6891trit` (`order_code`),
+  KEY `FK32ql8ubntj5uh44ph9659tiih` (`user_id`),
+  KEY `FKdimvsocblb17f45ikjr6xn1wj` (`voucher_id`),
+  CONSTRAINT `FK32ql8ubntj5uh44ph9659tiih` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `FKdimvsocblb17f45ikjr6xn1wj` FOREIGN KEY (`voucher_id`) REFERENCES `vouchers` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `payments`;
+CREATE TABLE `payments` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `amount` decimal(15,2) NOT NULL,
+  `method` enum('BANKING','COD') NOT NULL,
+  `paid_at` datetime(6) DEFAULT NULL,
+  `status` enum('FAILED','PENDING','REFUNDED','SUCCESS') NOT NULL,
+  `transaction_code` varchar(255) DEFAULT NULL,
+  `order_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `UK8vo36cen604as7etdfwmyjsxt` (`order_id`),
+  UNIQUE KEY `UK8inpv30544qjykcwa6ck7pusy` (`transaction_code`),
+  CONSTRAINT `FK81gagumt0r8y3rmudcgpbk42l` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `product_allergens`;
+CREATE TABLE `product_allergens` (
+  `product_id` bigint(20) NOT NULL,
+  `allergen` enum('EGG','GLUTEN','MILK','PEANUT','SESAME','SOY','SULFITE','TREE_NUT') NOT NULL,
+  PRIMARY KEY (`product_id`,`allergen`),
+  CONSTRAINT `FKps3ek2a1xvrk0h8dqaqn29hb1` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `product_images`;
+CREATE TABLE `product_images` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `display_order` int(11) NOT NULL,
+  `image_url` varchar(255) NOT NULL,
+  `is_thumbnail` bit(1) NOT NULL,
+  `product_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `FKqnq71xsohugpqwf3c9gxmsuy` (`product_id`),
+  CONSTRAINT `FKqnq71xsohugpqwf3c9gxmsuy` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=241 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `product_nutrition_tags`;
+CREATE TABLE `product_nutrition_tags` (
+  `product_id` bigint(20) NOT NULL,
+  `nutrition_tag_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`product_id`,`nutrition_tag_id`),
+  KEY `FKr1m0xyco050gpbtofs26nxeti` (`nutrition_tag_id`),
+  CONSTRAINT `FKr1m0xyco050gpbtofs26nxeti` FOREIGN KEY (`nutrition_tag_id`) REFERENCES `nutrition_tags` (`id`),
+  CONSTRAINT `FKsllduufawg25eyw2lljxwus7u` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `product_variants`;
+CREATE TABLE `product_variants` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `is_active` bit(1) NOT NULL,
+  `name` varchar(255) NOT NULL,
+  `original_price` decimal(15,2) DEFAULT NULL,
+  `price` decimal(15,2) NOT NULL,
+  `sku` varchar(255) NOT NULL,
+  `stock_quantity` int(11) NOT NULL,
+  `weight_gram` double NOT NULL,
+  `product_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `UKq935p2d1pbjm39n0063ghnfgn` (`sku`),
+  KEY `FKosqitn4s405cynmhb87lkvuau` (`product_id`),
+  CONSTRAINT `FKosqitn4s405cynmhb87lkvuau` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=137 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `product_vectors`;
+CREATE TABLE `product_vectors` (
+  `product_id` bigint(20) NOT NULL,
+  `content` text NOT NULL,
+  `content_hash` varchar(64) NOT NULL,
+  `embedding` vector(384) NOT NULL,
+  `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`product_id`),
+  VECTOR KEY `idx_product_vectors_embedding` (`embedding`) `DISTANCE`='cosine'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `products`;
+CREATE TABLE `products` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `description` text DEFAULT NULL,
+  `ingredients` text DEFAULT NULL,
+  `name` varchar(255) NOT NULL,
+  `shelf_life_days` int(11) DEFAULT NULL,
+  `slug` varchar(255) NOT NULL,
+  `status` enum('ACTIVE','INACTIVE','OUT_OF_STOCK') NOT NULL,
+  `storage_instruction` varchar(255) DEFAULT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `brand_id` bigint(20) NOT NULL,
+  `category_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `UKostq1ec3toafnjok09y9l7dox` (`slug`),
+  KEY `FKa3a4mpsfdf4d2y6r8ra3sc8mv` (`brand_id`),
+  KEY `FKog2rp4qthbtt2lfyhfo32lsw9` (`category_id`),
+  CONSTRAINT `FKa3a4mpsfdf4d2y6r8ra3sc8mv` FOREIGN KEY (`brand_id`) REFERENCES `brands` (`id`),
+  CONSTRAINT `FKog2rp4qthbtt2lfyhfo32lsw9` FOREIGN KEY (`category_id`) REFERENCES `categories` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=61 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `reviews`;
+CREATE TABLE `reviews` (
+  `comment` text DEFAULT NULL,
+  `created_at` datetime(6) NOT NULL,
+  `rating` int(11) NOT NULL,
+  `order_id` bigint(20) NOT NULL,
+  `product_id` bigint(20) NOT NULL,
+  `user_id` bigint(20) NOT NULL,
+  `moderation_status` enum('HIDDEN','VISIBLE') NOT NULL DEFAULT 'VISIBLE',
+  PRIMARY KEY (`order_id`,`product_id`),
+  KEY `FKpl51cejpw4gy5swfar8br9ngi` (`product_id`),
+  KEY `FKcgy7qjc1r99dp117y9en6lxye` (`user_id`),
+  CONSTRAINT `FKcgy7qjc1r99dp117y9en6lxye` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `FKpl51cejpw4gy5swfar8br9ngi` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`),
+  CONSTRAINT `FKqwgq1lxgahsxdspnwqfac6sv6` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `shipments`;
+CREATE TABLE `shipments` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `carrier` varchar(255) DEFAULT NULL,
+  `delivered_at` datetime(6) DEFAULT NULL,
+  `estimated_delivery_at` datetime(6) DEFAULT NULL,
+  `shipped_at` datetime(6) DEFAULT NULL,
+  `status` enum('DELIVERED','FAILED','IN_TRANSIT','PREPARING','RETURNED') NOT NULL,
+  `tracking_code` varchar(255) DEFAULT NULL,
+  `order_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `UKhrhy2yghr8dampg1jtecuekvp` (`order_id`),
+  CONSTRAINT `FKrnt4wht95lxxplspltrg9681s` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `user_addresses`;
+CREATE TABLE `user_addresses` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `detail_address` varchar(255) NOT NULL,
+  `district` varchar(255) NOT NULL,
+  `is_default` bit(1) NOT NULL,
+  `phone` varchar(255) NOT NULL,
+  `province` varchar(255) NOT NULL,
+  `recipient_name` varchar(255) NOT NULL,
+  `type` enum('HOME','OFFICE','OTHER') NOT NULL,
+  `ward` varchar(255) NOT NULL,
+  `user_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `FKn2fisxyyu3l9wlch3ve2nocgp` (`user_id`),
+  CONSTRAINT `FKn2fisxyyu3l9wlch3ve2nocgp` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `user_behavior_logs`;
+CREATE TABLE `user_behavior_logs` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `action_type` enum('ADD_TO_CART','PURCHASE','SEARCH','VIEW','WISHLIST') NOT NULL,
+  `created_at` datetime(6) NOT NULL,
+  `guest_session_id` varchar(100) DEFAULT NULL,
+  `keyword` varchar(255) DEFAULT NULL,
+  `weight` int(11) NOT NULL,
+  `product_id` bigint(20) DEFAULT NULL,
+  `user_id` bigint(20) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `FK2bhfis7tm3uxsal5s2plw5hv2` (`product_id`),
+  KEY `FK8df2ioclts52nwk1wc2pa3nn3` (`user_id`),
+  CONSTRAINT `FK2bhfis7tm3uxsal5s2plw5hv2` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`),
+  CONSTRAINT `FK8df2ioclts52nwk1wc2pa3nn3` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=76 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `users`;
+CREATE TABLE `users` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `avatar_url` varchar(255) DEFAULT NULL,
+  `date_of_birth` date DEFAULT NULL,
+  `full_name` varchar(255) NOT NULL,
+  `gender` enum('FEMALE','MALE','OTHER') DEFAULT NULL,
+  `account_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `UK1yov8c5ew74vlt8qra6cewq99` (`account_id`),
+  CONSTRAINT `FKfm8rm8ks0kgj4fhlmmljkj17x` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `vouchers`;
+CREATE TABLE `vouchers` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `code` varchar(255) NOT NULL,
+  `discount_type` enum('FIXED_AMOUNT','PERCENTAGE') NOT NULL,
+  `discount_value` decimal(15,2) NOT NULL,
+  `end_date` datetime(6) NOT NULL,
+  `max_discount_amount` decimal(15,2) DEFAULT NULL,
+  `min_order_amount` decimal(15,2) DEFAULT NULL,
+  `start_date` datetime(6) NOT NULL,
+  `title` varchar(255) NOT NULL,
+  `usage_limit` int(11) NOT NULL,
+  `used_count` int(11) NOT NULL,
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `UK30ftp2biebbvpik8e49wlmady` (`code`)
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+DROP TABLE IF EXISTS `wish_items`;
+CREATE TABLE `wish_items` (
+  `added_at` datetime(6) NOT NULL,
+  `product_id` bigint(20) NOT NULL,
+  `user_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`product_id`,`user_id`),
+  KEY `FKmvue6977na4a3mja9u45wxgib` (`user_id`),
+  CONSTRAINT `FKmvue6977na4a3mja9u45wxgib` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `FKsc9m1yfojpqaswy9bbn5jhngu` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+/*M!100616 SET NOTE_VERBOSITY=@OLD_NOTE_VERBOSITY */;
+
+-- =============================================================================
+-- PART 2: INITIAL SEED DATA
+-- =============================================================================
 -- 1. CATEGORIES (4 danh mục gốc)
 INSERT INTO categories (id, name, slug, description) VALUES
 (1, 'Socola', 'socola', 'Các dòng socola đen nguyên chất, socola tươi Nama thuần chay và socola không đường tinh luyện.'),

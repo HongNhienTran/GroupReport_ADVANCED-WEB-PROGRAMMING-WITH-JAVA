@@ -1,16 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  CreditCard,
   Eye,
-  MapPin,
-  Package,
   RefreshCw,
-  Truck,
-  X,
 } from 'lucide-react';
 import { orderAdminApi } from '../api/orderAdminApi';
 import { subscribeAdminOrderEvents } from '../api/realtimeApi';
