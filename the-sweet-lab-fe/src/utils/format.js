@@ -11,3 +11,22 @@ export function getCategoryImage(name = '') {
   if (lower.includes('hộp quà') || lower.includes('combo')) return '/categories/Gifts.png';
   return '/categories/All.png';
 }
+
+export const ALLERGEN_LABELS = {
+  MILK: 'Sữa và chế phẩm từ sữa',
+  EGG: 'Trứng',
+  PEANUT: 'Đậu phộng (Lạc)',
+  TREE_NUT: 'Các loại hạt cây (hạnh nhân, óc chó, hạt điều...)',
+  SOY: 'Đậu nành',
+  GLUTEN: 'Gluten (lúa mì, ngũ cốc)',
+  SESAME: 'Hạt mè (Vừng)',
+  SULFITE: 'Sulfite',
+};
+
+export function formatAllergen(code) {
+  return ALLERGEN_LABELS[code] || code;
+}
+
+export function formatAllergenList(allergens = []) {
+  return allergens.map(formatAllergen).join(', ');
+}

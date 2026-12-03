@@ -180,18 +180,28 @@ public class AiAdvisorServiceImpl implements AiAdvisorService {
             sb.append("Ghi chú khách hàng: ").append(req.getNotes()).append("\n");
         }
         if (includeImageHint) {
-            sb.append("Khách hàng có đính kèm hình ảnh (cơ thể hoặc bữa ăn). Hãy quan sát tổng quan về vóc dáng/tư thế hoặc thành phần dinh dưỡng của bữa ăn trong ảnh một cách lịch sự, khách quan, mang tính tham khảo.\n");
+            if ("MEAL_CHECK".equalsIgnoreCase(mode)) {
+                sb.append("Khách hàng đang dùng chức năng SOI CALO BỮA ĂN từ ảnh chụp. BẮT BUỘC phải nhận diện từng món ăn trong ảnh, ước lượng khẩu phần và PHỎNG ĐOÁN SỐ CALO (kcal) cho từng món cũng như TỔNG CALO ƯỚC TÍNH của cả bữa ăn (ví dụ: ~480 - 550 kcal), kèm ước lượng Protein/Carb/Fat.\n");
+            } else {
+                sb.append("Khách hàng có đính kèm hình ảnh cơ thể. Hãy quan sát tổng quan về vóc dáng/tư thế một cách lịch sự, khách quan, mang tính tham khảo.\n");
+            }
         }
         sb.append("Danh mục sản phẩm hiện có: ").append(catalogContext).append("\n\n");
-        sb.append("""
+        String photoDesc = "MEAL_CHECK".equalsIgnoreCase(mode)
+                ? "Liệt kê từng món ăn trong ảnh kèm calo ước tính (kcal) và macro (Protein/Carb/Fat), sau đó nêu rõ Tổng calo ước tính của bữa ăn"
+                : "Nhận xét chi tiết từ hình ảnh (hoặc chuỗi rỗng nếu không có ảnh)";
+        String summaryDesc = "MEAL_CHECK".equalsIgnoreCase(mode)
+                ? "Bắt đầu bằng tổng calo phỏng đoán của bữa ăn (ví dụ: Tổng calo ước tính: ~520 kcal), sau đó nhận xét ngắn gọn 1-2 câu về mức độ cân bằng dinh dưỡng"
+                : "Nhận xét tổng quan ngắn gọn 2-3 câu bằng tiếng Việt";
+        sb.append(String.format("""
                 Hãy trả về DUY NHẤT một JSON object hợp lệ (không markdown, không giải thích thêm) theo mẫu:
                 {
-                  "summary": "Nhận xét tổng quan ngắn gọn 2-3 câu bằng tiếng Việt",
-                  "photoAnalysis": "Nhận xét chi tiết từ hình ảnh (hoặc chuỗi rỗng nếu không có ảnh)",
+                  "summary": "%s",
+                  "photoAnalysis": "%s",
                   "recommendations": ["Lời khuyên 1", "Lời khuyên 2", "Lời khuyên 3"],
                   "keywords": ["từ khóa 1", "từ khóa 2"]
                 }
-                """);
+                """, summaryDesc, photoDesc));
         return sb.toString();
     }
 

@@ -96,7 +96,22 @@ Mật khẩu mặc định: **`SweetLab@2026`**
 
 ---
 
-## 6. Kiểm thử & Tài liệu kỹ thuật
+## 6. Hướng dẫn sử dụng Swagger UI
+
+Sau khi khởi chạy Backend (`the-sweet-lab-be`), bạn có thể xem và test trực tiếp toàn bộ REST API qua Swagger UI:
+
+1. **Truy cập Swagger UI**: `http://localhost:8080/swagger-ui.html` *(hoặc xem OpenAPI JSON tại `http://localhost:8080/v3/api-docs`)*.
+2. **Test API công khai**: Các endpoint như `/api/v1/products/**`, `/api/v1/categories/**`, `/api/v1/brands/**`, `/api/v1/flash-sales/**` có thể bấm **Try it out** → **Execute** trực tiếp không cần đăng nhập.
+3. **Test API yêu cầu xác thực (`CUSTOMER` / `ADMIN`)**:
+   - Mở mục **Auth** → chọn `POST /api/v1/auth/login` → bấm **Try it out**.
+   - Nhập `email` và `password` mẫu (ví dụ `admin@thesweetlab.vn` hoặc `minhanh.nguyen@gmail.com` / `SweetLab@2026`) → bấm **Execute**.
+   - Copy giá trị `accessToken` trong JSON phản hồi (`data.accessToken`).
+   - Cuộn lên đầu trang, bấm nút **Authorize** (`bearerAuth`) → dán chuỗi `accessToken` vào ô **Value** *(không cần gõ chữ `Bearer ` phía trước)* → bấm **Authorize** → **Close**.
+   - Từ lúc này, bạn có thể gọi các API cần đăng nhập (`/api/v1/orders/**`, `/api/v1/profile/**`, `/api/v1/admin/**`, v.v.).
+
+---
+
+## 7. Kiểm thử & Tài liệu kỹ thuật
 
 - **Chạy Unit & Integration Test Backend**:
   ```bash
@@ -108,6 +123,3 @@ Mật khẩu mặc định: **`SweetLab@2026`**
   cd the-sweet-lab-fe && npm run build && npm run lint
   cd the-sweet-lab-admin && npm run build && npm run lint
   ```
-- **Sơ đồ thiết kế**:
-  - Class Diagram (OOP/UML): [class-diagram-oop.md](file:///d:/HK9/WWW/Group_Report_Final/the-sweet-lab-be/src/main/resources/docs/class-diagram-oop.md) | [class-diagram-oop.png](file:///d:/HK9/WWW/Group_Report_Final/the-sweet-lab-be/src/main/resources/docs/class-diagram-oop.png)
-  - Screen Flow theo Actor: [screenflow-guest.png](file:///d:/HK9/WWW/Group_Report_Final/the-sweet-lab-be/src/main/resources/docs/screenflow-guest.png) | [screenflow-customer.png](file:///d:/HK9/WWW/Group_Report_Final/the-sweet-lab-be/src/main/resources/docs/screenflow-customer.png) | [screenflow-admin.png](file:///d:/HK9/WWW/Group_Report_Final/the-sweet-lab-be/src/main/resources/docs/screenflow-admin.png)

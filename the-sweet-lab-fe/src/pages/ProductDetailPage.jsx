@@ -12,7 +12,7 @@ import NutritionFactsTable from '../components/product-detail/NutritionFactsTabl
 import ProductGallery from '../components/product-detail/ProductGallery';
 import ProductReviewsSection from '../components/product-detail/ProductReviewsSection';
 import MainLayout from '../layouts/MainLayout';
-import { formatCurrency } from '../utils/format';
+import { formatAllergenList, formatCurrency } from '../utils/format';
 import { useActiveFlashSales } from '../hooks/useActiveFlashSales';
 import { findVariantOffer, flashDiscountPercent } from '../utils/flashSalePricing';
 
@@ -233,7 +233,7 @@ function ProductDetailPage() {
                   <ShieldAlert size={18} style={{ flexShrink: 0 }} />
                   <span>
                     Cảnh báo dị ứng: Sản phẩm chứa thành phần thuộc hồ sơ dị ứng của bạn (
-                    {matchedAllergens.join(', ')}).
+                    {formatAllergenList(matchedAllergens)}).
                   </span>
                 </div>
               );
@@ -325,7 +325,7 @@ function ProductDetailPage() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#b45309' }}>
                   <ShieldAlert size={16} />
                   <span>
-                    <strong>Lưu ý dị ứng:</strong> {product.allergens.join(', ')}
+                    <strong>Lưu ý dị ứng:</strong> Sản phẩm có chứa {formatAllergenList(product.allergens)}.
                   </span>
                 </div>
               )}

@@ -431,9 +431,6 @@ function AiToolsPage() {
                   <div className="ai-card-title">
                     <Sparkles size={18} color="var(--emerald)" />
                     Kết quả phân tích của bạn
-                    {result.aiProvider && (
-                      <span className="ai-provider-badge">{result.aiProvider}</span>
-                    )}
                   </div>
 
                   {result.bmi != null && (

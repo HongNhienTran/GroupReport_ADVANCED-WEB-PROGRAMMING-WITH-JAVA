@@ -1299,12 +1299,68 @@ button {
 }
 
 .sweetie-msg-bubble {
-  max-width: 88%;
-  padding: 9px 12px;
+  max-width: 90%;
+  padding: 10px 12px;
   border-radius: 12px;
   font-size: 13px;
-  line-height: 1.5;
-  white-space: pre-wrap;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.sweetie-inline-link {
+  color: var(--emerald);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.sweetie-inline-link:hover {
+  color: #065f46;
+}
+
+.sweetie-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 12px 4px;
+  background: #f8fafc;
+  border-top: 1px solid var(--border);
+}
+
+.sweetie-quick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sweetie-quick-btn:hover:not(:disabled) {
+  border-color: var(--emerald);
+  color: var(--emerald);
+}
+
+.sweetie-quick-btn.primary {
+  background: var(--mint-soft);
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+
+.sweetie-quick-btn.primary:hover:not(:disabled) {
+  background: #d1fae5;
+}
+
+.sweetie-quick-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .sweetie-msg.user .sweetie-msg-bubble {

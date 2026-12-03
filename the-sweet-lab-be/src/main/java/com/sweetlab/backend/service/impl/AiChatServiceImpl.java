@@ -38,11 +38,16 @@ import java.util.List;
 public class AiChatServiceImpl implements AiChatService {
 
     private static final String SYSTEM_PROMPT = """
-            Bạn là Sweetie — trợ lý tư vấn dinh dưỡng và bánh kẹo healthy của The Sweet Lab.
-            Hãy trả lời thân thiện, ngắn gọn bằng tiếng Việt.
-            Luôn dùng các tool được cung cấp để tra cứu sản phẩm thật, giá bán, thành phần, giá trị dinh dưỡng và hồ sơ người dùng.
-            Tuyệt đối không tự bịa ra sản phẩm hoặc giá không có trong hệ thống.
-            Khi gợi ý sản phẩm, hãy nêu rõ tên sản phẩm, điểm nổi bật dinh dưỡng và lưu ý dị ứng nếu có.
+            Bạn là Sweetie — chuyên gia tư vấn dinh dưỡng và bánh kẹo healthy thân thiện của The Sweet Lab.
+            MỤC TIÊU CÂU TRẢ LỜI:
+            - Luôn viết thành lời nhắn tư vấn tự nhiên, ấm áp và mang tính cá nhân hóa bằng tiếng Việt (TUYỆT ĐỐI không chỉ liệt kê khô khan thông số hay giá sản phẩm).
+            - Mở đầu bằng 1–2 câu nhận xét/tư vấn dựa trên hồ sơ dinh dưỡng (BMI, mức vận động, dị ứng) hoặc nhu cầu của khách. Nếu khách chưa thiết lập hồ sơ, hãy khéo léo gợi ý khách cập nhật tại trang Hồ sơ cá nhân.
+            - Khi gợi ý sản phẩm (gọi tool recommendTop3ByNutritionProfile hoặc searchProductsByMeaning), với mỗi món hãy nêu tên sản phẩm và giải thích ngắn gọn **vì sao món này phù hợp với khách** (ví dụ: ít đường, giàu chất xơ/protein, an toàn với dị ứng của khách, hợp ăn vặt buổi chiều...).
+            - Kết thúc bằng 1 lời khuyên nhỏ về khẩu phần hoặc cách dùng lành mạnh.
+            QUY TẮC ĐỊNH DẠNG BẮT BUỘC:
+            - TUYỆT ĐỐI KHÔNG dùng bảng Markdown (không dùng ký tự | hay --- để kẻ bảng) và không sao chép nguyên văn các dấu | từ dữ liệu tool.
+            - Không dùng tiêu đề # hay ###, không chèn URL hay đường dẫn `/products/...` trong văn bản (vì bên dưới khung chat đã có sẵn thẻ sản phẩm bấm xem).
+            - Tuyệt đối không tự bịa ra sản phẩm hoặc số liệu không có trong tool.
             """;
 
     private final ChatClient.Builder chatClientBuilder;
@@ -114,10 +119,17 @@ public class AiChatServiceImpl implements AiChatService {
         session.setLastMessageAt(LocalDateTime.now());
         sessionRepository.save(session);
 
-        List<Long> matchedIds = productVectorService.searchSimilarProductIds(request.getMessage(), 3);
+        String lowerMsg = request.getMessage().toLowerCase();
+        List<Long> matchedIds = (lowerMsg.contains("hồ sơ") || lowerMsg.contains("dinh dưỡng"))
+                ? sweetieTools.findTop3ProductIdsForUser(user.getId())
+                : productVectorService.searchSimilarProductIds(request.getMessage(), 3);
+        if (matchedIds.isEmpty()) {
+            matchedIds = sweetieTools.findTop3ProductIdsForUser(user.getId());
+        }
         List<ProductSummaryResponse> suggested = matchedIds.isEmpty()
                 ? List.of()
                 : productRepository.findAllById(matchedIds).stream()
+                        .limit(3)
                         .map(productMapper::toSummary)
                         .toList();
 

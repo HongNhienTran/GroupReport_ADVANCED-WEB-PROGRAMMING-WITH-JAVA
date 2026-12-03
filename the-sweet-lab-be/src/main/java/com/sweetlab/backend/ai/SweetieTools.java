@@ -5,6 +5,8 @@ import com.sweetlab.backend.entity.NutritionProfile;
 import com.sweetlab.backend.entity.Product;
 import com.sweetlab.backend.entity.ProductVariant;
 import com.sweetlab.backend.entity.UserBehaviorLog;
+import com.sweetlab.backend.enums.Allergen;
+import com.sweetlab.backend.enums.ProductStatus;
 import com.sweetlab.backend.repository.NutritionProfileRepository;
 import com.sweetlab.backend.repository.ProductRepository;
 import com.sweetlab.backend.repository.UserBehaviorLogRepository;
@@ -15,7 +17,10 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -112,9 +117,84 @@ public class SweetieTools {
                 .collect(Collectors.joining("; "));
     }
 
+    @Tool(description = "Dựa vào hồ sơ dinh dưỡng & dị ứng của khách hàng (theo userId) để chọn ra đúng 3 sản phẩm phù hợp và an toàn nhất.")
+    @Transactional(readOnly = true)
+    public String recommendTop3ByNutritionProfile(
+            @ToolParam(description = "userId của khách hàng") Long userId
+    ) {
+        NutritionProfile profile = userId != null
+                ? nutritionProfileRepository.findByUserId(userId).orElse(null)
+                : null;
+        List<Product> top3 = selectTop3ProductsForProfile(profile);
+        if (top3.isEmpty()) {
+            return "Hiện chưa tìm thấy sản phẩm còn hàng phù hợp.";
+        }
+        String header = profile != null
+                ? "Hồ sơ khách hàng (" + formatNutritionProfile(profile) + "):"
+                : "Khách hàng chưa thiết lập hồ sơ dinh dưỡng tại /profile (gợi ý 3 sản phẩm ít đường nổi bật):";
+        String lines = top3.stream()
+                .map(p -> {
+                    BigDecimal minPrice = p.getVariants().stream()
+                            .filter(v -> v.isActive() && v.getStockQuantity() > 0)
+                            .map(ProductVariant::getPrice)
+                            .min(BigDecimal::compareTo)
+                            .orElse(BigDecimal.ZERO);
+                    NutritionFacts nf = p.getNutritionFacts();
+                    String nut = nf != null
+                            ? String.format("%.0f kcal, %.1fg đường, %.1fg protein, %.1fg chất xơ trên 100g",
+                                    nf.getCalories(), nf.getSugarG(), nf.getProteinG(), nf.getFiberG())
+                            : "Thành phần lành mạnh";
+                    return String.format("%s (giá từ %sđ, %s, dị ứng: %s)",
+                            p.getName(), minPrice.stripTrailingZeros().toPlainString(), nut,
+                            p.getAllergens().isEmpty() ? "không chứa chất dị ứng phổ biến" : p.getAllergens());
+                })
+                .collect(Collectors.joining("\n- ", "- ", ""));
+        return header + "\nHãy viết lời nhắn tư vấn tự nhiên, giải thích lý do từng món phù hợp (không liệt kê khô khan):\n" + lines;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Long> findTop3ProductIdsForUser(Long userId) {
+        NutritionProfile profile = userId != null
+                ? nutritionProfileRepository.findByUserId(userId).orElse(null)
+                : null;
+        return selectTop3ProductsForProfile(profile).stream().map(Product::getId).toList();
+    }
+
+    private List<Product> selectTop3ProductsForProfile(NutritionProfile profile) {
+        Set<Allergen> userAllergens = profile != null && profile.getAllergens() != null
+                ? profile.getAllergens()
+                : Set.of();
+        boolean preferLowCalorie = false;
+        if (profile != null && profile.getHeightCm() > 0 && profile.getWeightKg() > 0) {
+            double hM = profile.getHeightCm() / 100.0;
+            double bmi = profile.getWeightKg() / (hM * hM);
+            preferLowCalorie = bmi >= 23.0;
+        }
+        final boolean lowCal = preferLowCalorie;
+
+        return productRepository.findAll().stream()
+                .filter(p -> p.getStatus() == ProductStatus.ACTIVE)
+                .filter(p -> p.getVariants() != null && p.getVariants().stream()
+                        .anyMatch(v -> v.isActive() && v.getStockQuantity() > 0))
+                .filter(p -> p.getAllergens() == null || p.getAllergens().stream().noneMatch(userAllergens::contains))
+                .sorted(Comparator.comparingDouble((Product p) -> {
+                    NutritionFacts nf = p.getNutritionFacts();
+                    if (nf == null) return 9999.0;
+                    double score = nf.getSugarG() * 5.0 - nf.getProteinG() * 1.5 - nf.getFiberG() * 1.5;
+                    if (lowCal) {
+                        score += nf.getCalories() * 0.15;
+                    }
+                    return score;
+                }).thenComparing(Product::getId))
+                .limit(3)
+                .toList();
+    }
+
     private String formatNutritionProfile(NutritionProfile np) {
-        return String.format("Chiều cao: %.1fcm, Cân nặng: %.1fkg, Vận động: %s, Dị ứng cần tránh: %s",
-                np.getHeightCm(), np.getWeightKg(), np.getActivityLevel(),
+        double hM = np.getHeightCm() > 0 ? np.getHeightCm() / 100.0 : 0;
+        double bmi = hM > 0 ? np.getWeightKg() / (hM * hM) : 0;
+        return String.format("Chiều cao: %.1fcm, Cân nặng: %.1fkg, BMI: %.1f, Vận động: %s, Dị ứng cần tránh: %s",
+                np.getHeightCm(), np.getWeightKg(), bmi, np.getActivityLevel(),
                 np.getAllergens().isEmpty() ? "Không" : np.getAllergens());
     }
 }

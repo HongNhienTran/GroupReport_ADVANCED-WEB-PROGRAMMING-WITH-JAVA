@@ -1,9 +1,74 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { LogIn, Maximize2, MessageCircle, Minus, Send, X } from 'lucide-react';
+import { ExternalLink, LogIn, Maximize2, MessageCircle, Minus, Send, Sparkles, X } from 'lucide-react';
 import { aiApi } from '../../api/aiApi';
 import { useAuth } from '../../context/AuthContext';
 import { formatCurrency } from '../../utils/format';
+
+const QUICK_OPTIONS = [
+  {
+    label: 'Gợi ý theo hồ sơ dinh dưỡng',
+    prompt: 'Gợi ý cho mình 3 sản phẩm phù hợp nhất theo hồ sơ dinh dưỡng và dị ứng của mình nhé.',
+    primary: true,
+  },
+];
+
+function sanitizeChatText(raw) {
+  if (!raw) return '';
+  return raw
+    .split('\n')
+    .filter((line) => !/^\s*\|?(\s*:?-{2,}:?\s*\|)+\s*$/.test(line))
+    .map((line) => {
+      let next = line;
+      const trimmed = next.trim();
+      if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+        next = trimmed
+          .slice(1, -1)
+          .split('|')
+          .map((cell) => cell.trim())
+          .filter(Boolean)
+          .join(' • ');
+      }
+      next = next.replace(/\[([^\]]+)\]\(\/products\/[a-zA-Z0-9_-]+\)/g, '**$1**');
+      next = next.replace(/\s*\(?\/products\/[a-zA-Z0-9_-]+\)?/g, '');
+      return next.replace(/^#{1,4}\s+/, '');
+    })
+    .join('\n')
+    .trim();
+}
+
+function renderFormattedLine(text) {
+  const tokenRegex = /(\*\*[^*]+\*\*)/g;
+  const parts = [];
+  let lastIndex = 0;
+  let match;
+  let key = 0;
+
+  while ((match = tokenRegex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(text.slice(lastIndex, match.index));
+    }
+    const token = match[0];
+    if (token.startsWith('**') && token.endsWith('**')) {
+      parts.push(<strong key={`bld-${key++}`}>{token.slice(2, -2)}</strong>);
+    }
+    lastIndex = tokenRegex.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    parts.push(text.slice(lastIndex));
+  }
+  return parts;
+}
+
+function renderMessageContent(content) {
+  const cleaned = sanitizeChatText(content);
+  return cleaned.split('\n').map((line, i) => (
+    <div key={i} style={{ marginTop: i > 0 && line.trim() ? '4px' : 0 }}>
+      {line.trim() ? renderFormattedLine(line) : <br />}
+    </div>
+  ));
+}
 
 function FloatingSweetieChat() {
   const { isAuthenticated, user } = useAuth();
@@ -72,9 +137,8 @@ function FloatingSweetieChat() {
     setOpen((prev) => !prev);
   };
 
-  const handleSend = async (e) => {
-    e.preventDefault();
-    const text = input.trim();
+  const sendMessage = async (rawText) => {
+    const text = (rawText || '').trim();
     if (!text || sending || !isAuthenticated) return;
 
     setInput('');
@@ -107,6 +171,11 @@ function FloatingSweetieChat() {
     } finally {
       setSending(false);
     }
+  };
+
+  const handleSend = (e) => {
+    e.preventDefault();
+    sendMessage(input);
   };
 
   return (
@@ -177,8 +246,8 @@ function FloatingSweetieChat() {
                   <div key={idx} className={`sweetie-msg ${msg.role}`}>
                     <div className="sweetie-msg-bubble">
                       {idx === 0 && user?.fullName
-                        ? `Chào ${user.fullName}! Mình là Sweetie. Bạn đang tìm bánh kẹo ít đường, Keto, Vegan hay muốn tư vấn theo dị ứng?`
-                        : msg.content}
+                        ? `Chào ${user.fullName}! Mình là Sweetie. Bạn đang tìm bánh kẹo ít đường, Keto, Vegan hay muốn gợi ý theo hồ sơ dinh dưỡng?`
+                        : renderMessageContent(msg.content)}
                     </div>
                     {msg.suggestedProducts && msg.suggestedProducts.length > 0 && (
                       <div className="sweetie-suggested-list">
@@ -190,7 +259,10 @@ function FloatingSweetieChat() {
                             onClick={() => setOpen(false)}
                           >
                             <span className="name">{p.name}</span>
-                            <span className="price">{formatCurrency(p.minPrice)}</span>
+                            <span className="price" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                              {formatCurrency(p.minPrice)}
+                              <ExternalLink size={12} />
+                            </span>
                           </Link>
                         ))}
                       </div>
@@ -202,6 +274,21 @@ function FloatingSweetieChat() {
                     <div className="sweetie-msg-bubble">Sweetie đang suy nghĩ...</div>
                   </div>
                 )}
+              </div>
+
+              <div className="sweetie-quick-actions">
+                {QUICK_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    className={`sweetie-quick-btn ${opt.primary ? 'primary' : ''}`}
+                    disabled={sending}
+                    onClick={() => sendMessage(opt.prompt)}
+                  >
+                    {opt.primary && <Sparkles size={13} />}
+                    <span>{opt.label}</span>
+                  </button>
+                ))}
               </div>
 
               <form className="sweetie-chat-form" onSubmit={handleSend}>
